@@ -1,0 +1,576 @@
+---
+title: "A policy on the plan you already make"
+description: "Write a policy in TypeScript, test it, and run it over the plan from terraform or tofu. No cloud account needed."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+You keep planning with `terraform` or `tofu`. A policy reads the JSON that `show -json` prints for the plan, and one npm package runs it. You need Node and one of the two programs.
+
+Each command has a tab for Terraform and a tab for OpenTofu. Pick one and the rest of the series follows it.
+
+## Make a plan
+
+In an empty directory, write `main.tf`. The `local` provider writes a file on your own machine, so the plan needs no account.
+
+```hcl
+# main.tf
+resource "local_file" "key" {
+  filename        = "${path.module}/key.txt"
+  content         = "not a secret"
+  file_permission = "0644"
+}
+```
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform init
+...
+Terraform has been successfully initialized!
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu init
+...
+OpenTofu has been successfully initialized!
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform plan -out=p
+...
+      + file_permission      = "0644"
+...
+Saved the plan to: p
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu plan -out=p
+...
+      + file_permission      = "0644"
+...
+Saved the plan to: p
+...
+```
+
+</TabItem>
+</Tabs>
+
+## Install the runner
+
+```bash
+npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild vitest
+```
+
+`@intentius/chant` runs the policies, and the Terraform lexicon gives them their types and two ready-made checks. chant bundles each policy with `esbuild` before it runs it. `vitest` runs the test further down.
+
+## Write a policy
+
+A key file should be readable by its owner alone. This policy denies every `local_file` the plan creates with any other permission.
+
+```ts
+// policy/file-permission.ts
+import { deny, policy } from "@intentius/chant-lexicon-terraform/plan-policy";
+
+export default policy((plan) =>
+  plan.creates("local_file")
+    .filter((r) => r.after.file_permission !== "0600")
+    .map((r) => deny(`${r.address} must have file_permission "0600"`, r)),
+);
+```
+
+Pipe the plan's JSON into `chant plan policy` and name the directory that holds the policies.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy policy
+{"denials":[{"rule":"file-permission","resource":"local_file.key","message":"local_file.key must have file_permission \"0600\""}],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy policy
+{"denials":[{"rule":"file-permission","resource":"local_file.key","message":"local_file.key must have file_permission \"0600\""}],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+The verdict is one JSON document on stdout, with a `denials` array and a `warnings` array. The `rule` is the policy's name, taken here from the file's name. The exit status is 0 because the policies ran. A denial is in the document, and the last step on this page turns it into a failed job.
+
+## Test the policy
+
+Save the plan as JSON, so the test has a plan to read.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p > plan-0644.json
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p > plan-0644.json
+```
+
+</TabItem>
+</Tabs>
+
+`checkPlan` runs a policy in the test's own process and returns the verdict.
+
+```ts
+// policy/file-permission.test.ts
+import { readFileSync } from "node:fs";
+import { expect, it } from "vitest";
+import { checkPlan } from "@intentius/chant/plan-policy/testing";
+import filePermission from "./file-permission";
+
+it("denies a file that other users can read", async () => {
+  const plan = JSON.parse(readFileSync("plan-0644.json", "utf-8"));
+  const verdict = await checkPlan(filePermission, plan);
+  expect(verdict.denials).toHaveLength(1);
+  expect(verdict.denials[0].resource).toBe("local_file.key");
+});
+```
+
+```text
+$ npx vitest run --reporter=verbose
+...
+ ✓ policy/file-permission.test.ts > denies a file that other users can read 1ms
+...
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+...
+```
+
+`chant plan policy` skips `*.test.ts` files, so the test sits beside the policy. The same module has `runPolicyCommand`, which runs policy files in the sandbox the way the command does.
+
+## Fix the root
+
+Set `file_permission = "0600"` in `main.tf`, then plan and check again.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform plan -out=p
+...
+      + file_permission      = "0600"
+...
+Saved the plan to: p
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu plan -out=p
+...
+      + file_permission      = "0600"
+...
+Saved the plan to: p
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy policy
+{"denials":[],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy policy
+{"denials":[],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+## A value known only after apply
+
+Some values exist only once the apply runs, such as an ID or a name a provider picks. Add a file whose name comes from `random_pet` to `main.tf`.
+
+```hcl
+resource "random_pet" "name" {}
+
+resource "local_file" "note" {
+  filename        = "${path.module}/${random_pet.name.id}.txt"
+  content         = "hello"
+  file_permission = "0600"
+}
+```
+
+Add a policy that keeps every file inside the root.
+
+```ts
+// policy/inside-root.ts
+import { deny, policy } from "@intentius/chant-lexicon-terraform/plan-policy";
+
+export default policy((plan) =>
+  plan.creates("local_file")
+    .filter((r) => r.after.filename.includes(".."))
+    .map((r) => deny(`${r.address} writes outside the root`, r)),
+);
+```
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform init
+...
+Terraform has been successfully initialized!
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu init
+...
+OpenTofu has been successfully initialized!
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform plan -out=p
+...
+      + filename             = "./key.txt"
+...
+  # local_file.note will be created
+...
+      + filename             = (known after apply)
+...
+Plan: 3 to add, 0 to change, 0 to destroy.
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu plan -out=p
+...
+      + filename             = "./key.txt"
+...
+  # local_file.note will be created
+...
+      + filename             = (known after apply)
+...
+Plan: 3 to add, 0 to change, 0 to destroy.
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy policy
+chant plan policy: inside-root (/private/tmp/policy-tutorial/pub/terraform/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
+$ echo $?
+1
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy policy
+chant plan policy: inside-root (/private/tmp/policy-tutorial/pub/tofu/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
+$ echo $?
+1
+```
+
+</TabItem>
+</Tabs>
+
+The plan does not know the new file's name yet. Reading it stops the run with exit status 1 and nothing on stdout, so a policy that cannot see a value never passes the plan by accident. A policy that can decide what an unknown value means asks first with `isKnown`.
+
+```ts
+// policy/inside-root.ts
+import { deny, policy, warn } from "@intentius/chant-lexicon-terraform/plan-policy";
+
+export default policy((plan) =>
+  plan.creates("local_file").map((r) => {
+    if (!r.isKnown("filename")) return warn(`${r.address}: the file name is chosen at apply`, r);
+    return r.after.filename.includes("..") ? deny(`${r.address} writes outside the root`, r) : null;
+  }),
+);
+```
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy policy
+{"denials":[],"warnings":[{"rule":"inside-root","resource":"local_file.note","message":"local_file.note: the file name is chosen at apply"}]}
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy policy
+{"denials":[],"warnings":[{"rule":"inside-root","resource":"local_file.note","message":"local_file.note: the file name is chosen at apply"}]}
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+## Run a ready-made check
+
+The Terraform lexicon ships two checks over the plan. `TF030` denies a security group rule that opens SSH or RDP, or the MySQL or PostgreSQL port, to `0.0.0.0/0` or `::/0`. `TF036` warns on an EBS volume that is not encrypted. Export them from a directory of their own.
+
+```ts
+// ready-made/aws.ts
+export { TF030, TF036 } from "@intentius/chant-lexicon-terraform/plan-rules";
+```
+
+Both read AWS resources, so they need a plan of an AWS root. This one gives the AWS provider placeholder keys and tells it not to check them. It plans without an AWS account, and its `init` downloads the AWS provider. Do not apply it.
+
+```hcl
+# aws/main.tf
+provider "aws" {
+  region                      = "us-east-1"
+  access_key                  = "placeholder"
+  secret_key                  = "placeholder"
+  skip_credentials_validation = true
+  skip_requesting_account_id  = true
+  skip_metadata_api_check     = true
+}
+
+resource "aws_security_group" "ssh" {
+  name = "ssh"
+
+  ingress {
+    from_port   = 22
+    to_port     = 22
+    protocol    = "tcp"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+}
+
+resource "aws_ebs_volume" "data" {
+  availability_zone = "us-east-1a"
+  size              = 10
+  encrypted         = false
+}
+```
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform -chdir=aws init
+...
+Terraform has been successfully initialized!
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu -chdir=aws init
+...
+OpenTofu has been successfully initialized!
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform -chdir=aws plan -out=p
+...
+      + encrypted         = false
+...
+                  + "0.0.0.0/0",
+...
+              + from_port        = 22
+...
+Plan: 2 to add, 0 to change, 0 to destroy.
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu -chdir=aws plan -out=p
+...
+      + encrypted         = false
+...
+                  + "0.0.0.0/0",
+...
+              + from_port        = 22
+...
+Plan: 2 to add, 0 to change, 0 to destroy.
+...
+```
+
+</TabItem>
+</Tabs>
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform -chdir=aws show -json p | npx chant plan policy ready-made
+{"denials":[{"rule":"TF030","resource":"aws_security_group.ssh","message":"aws_security_group.ssh ingress rule 1 allows ingress from 0.0.0.0/0 on port 22 (SSH). Anyone on the internet can reach it. Restrict the CIDR to the sources that need it, or reach the host through a bastion, a VPN or SSM Session Manager instead."}],"warnings":[{"rule":"TF036","resource":"aws_ebs_volume.data","message":"aws_ebs_volume.data plans `encrypted = false`. With the Region's EBS encryption by default off, the volume is unencrypted; with it on, AWS encrypts the volume anyway and, because `encrypted` forces replacement, Terraform plans to replace it on every apply. Set `encrypted = true` (and `kms_key_id` for a customer managed key)."}]}
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu -chdir=aws show -json p | npx chant plan policy ready-made
+{"denials":[{"rule":"TF030","resource":"aws_security_group.ssh","message":"aws_security_group.ssh ingress rule 1 allows ingress from 0.0.0.0/0 on port 22 (SSH). Anyone on the internet can reach it. Restrict the CIDR to the sources that need it, or reach the host through a bastion, a VPN or SSM Session Manager instead."}],"warnings":[{"rule":"TF036","resource":"aws_ebs_volume.data","message":"aws_ebs_volume.data plans `encrypted = false`. With the Region's EBS encryption by default off, the volume is unencrypted; with it on, AWS encrypts the volume anyway and, because `encrypted` forces replacement, Terraform plans to replace it on every apply. Set `encrypted = true` (and `kms_key_id` for a customer managed key)."}]}
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+## Fail the job on a denial
+
+`chant plan policy` exits 0 whenever the policies ran, so a CI step reads the verdict. `jq -e` exits 1 when its expression is false and 4 when it gets no input. Piped into `jq -e '.denials == []'`, the verdict fails the job on a denial and on policies that could not run.
+
+The root passes.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy policy | jq -e '.denials == []'
+true
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy policy | jq -e '.denials == []'
+true
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+The AWS root is denied.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform -chdir=aws show -json p | npx chant plan policy ready-made | jq -e '.denials == []'
+false
+$ echo $?
+1
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu -chdir=aws show -json p | npx chant plan policy ready-made | jq -e '.denials == []'
+false
+$ echo $?
+1
+```
+
+</TabItem>
+</Tabs>
+
+A policy directory that does not exist leaves stdout empty.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | npx chant plan policy no-such-dir | jq -e '.denials == []'
+chant plan policy: no-such-dir does not exist
+usage: chant plan policy <file-or-dir...> < plan.json
+$ echo $?
+4
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | npx chant plan policy no-such-dir | jq -e '.denials == []'
+chant plan policy: no-such-dir does not exist
+usage: chant plan policy <file-or-dir...> < plan.json
+$ echo $?
+4
+```
+
+</TabItem>
+</Tabs>
+
+Next, [the Rego or `.policy.hcl` you already have](/tutorials/policy/rego-and-hcl/) runs over the same plan.

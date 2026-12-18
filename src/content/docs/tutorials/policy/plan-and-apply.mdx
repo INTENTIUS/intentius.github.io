@@ -1,0 +1,205 @@
+---
+title: "Refuse the plan itself"
+description: "Run the same checks inside plan and apply, so a plan a policy denies is never saved or applied."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The first two pages judge a plan once it exists. `choudoufu plan` and `choudoufu apply` run the same checks while they work. A plan a policy denies is printed, then refused, and nothing is saved or applied.
+
+choudoufu is a fork of OpenTofu. It reads the same `.tf` files and providers, and this step means planning and applying with it in place of the program you use now. If you plan with `tofu`, choudoufu picks up the root as it stands. If you plan with `terraform`, it is a move to another binary, and its first `init` rewrites the lock file for OpenTofu's registry. The first two pages need neither.
+
+The policy flags are experimental, and every run that uses one prints a warning saying so.
+
+## Set up
+
+Work in the directory from the second page, with its `all/` directory of Rego and `.policy.hcl` files and `file_permission = "0644"` in `main.tf`. To run the TypeScript policy as well, install chant there and copy `policy/file-permission.ts` from the first page.
+
+```bash
+npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild
+```
+
+Then initialise the root with choudoufu. The tab is the program that ran `init` in this directory before.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ choudoufu init
+...
+- Reusing previous version of hashicorp/local from the dependency lock file
+- Installing hashicorp/local v2.9.1...
+- Installed hashicorp/local v2.9.1 (signed, key ID 0C0AF313E5FD9F80)
+...
+│ Warning: Dependency lock file entries automatically updated
+...
+│ OpenTofu automatically rewrote some entries in your dependency lock file:
+│   - registry.terraform.io/hashicorp/local => registry.opentofu.org/hashicorp/local
+...
+OpenTofu has been successfully initialized!
+...
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ choudoufu init
+...
+- Reusing previous version of hashicorp/local from the dependency lock file
+- Using previously-installed hashicorp/local v2.9.1
+...
+OpenTofu has been successfully initialized!
+...
+```
+
+</TabItem>
+</Tabs>
+
+## Plan with the checks
+
+`-policies` names a directory of Rego and `.policy.hcl` files.
+
+```text
+$ choudoufu plan -policies=all -out=p
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ -policies and -policy-command are experimental: what they read and print
+│ may change in a later release. A plan a policy denies is refused, and a
+│ policy that cannot run refuses the plan too.
+╵
+...
+      + file_permission      = "0644"
+...
+╷
+│ Error: Policy check denied the plan
+│ 
+│ 2 denials:
+│   - deny (local_file.key): local_file must have file_permission "0600"
+│   - file_permission.policy.hcl: resource_policy "local_file" "file_permission" (local_file.key): local_file must have file_permission "0600"
+│ 
+│ Nothing was saved or applied.
+╵
+$ echo $?
+1
+```
+
+```text
+$ ls p
+ls: p: No such file or directory
+```
+
+The plan was printed and refused, and no file was written at `-out`. An older plan file at that path is removed too.
+
+`-policy-command` runs a command that reads the plan's JSON on stdin and prints the verdict document, and `npx chant plan policy policy` is one.
+
+```text
+$ choudoufu plan -policy-command='npx chant plan policy policy' -out=p
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ -policies and -policy-command are experimental: what they read and print
+│ may change in a later release. A plan a policy denies is refused, and a
+│ policy that cannot run refuses the plan too.
+╵
+...
+      + file_permission      = "0644"
+...
+╷
+│ Error: Policy check denied the plan
+│ 
+│ 1 denial:
+│   - file-permission (local_file.key): local_file.key must have file_permission "0600"
+│ 
+│ Nothing was saved or applied.
+╵
+$ echo $?
+1
+```
+
+Both flags can go on one command, and a denial from either refuses the plan.
+
+## Apply with the checks
+
+`choudoufu apply` takes the same flags. The check runs after the plan is printed and before the approval prompt, so `-auto-approve` skips the prompt and not the check.
+
+```text
+$ choudoufu apply -policies=all -auto-approve
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ -policies and -policy-command are experimental: what they read and print
+│ may change in a later release. A plan a policy denies is refused, and a
+│ policy that cannot run refuses the plan too.
+╵
+...
+      + file_permission      = "0644"
+...
+╷
+│ Error: Policy check denied the plan
+│ 
+│ 2 denials:
+│   - deny (local_file.key): local_file must have file_permission "0600"
+│   - file_permission.policy.hcl: resource_policy "local_file" "file_permission" (local_file.key): local_file must have file_permission "0600"
+│ 
+│ Nothing was saved or applied.
+╵
+$ echo $?
+1
+```
+
+```text
+$ ls key.txt
+ls: key.txt: No such file or directory
+```
+
+## Fix, save and apply
+
+Set `file_permission = "0600"` and plan with both flags.
+
+```text
+$ choudoufu plan -policies=all -policy-command='npx chant plan policy policy' -out=p
+...
+      + content_base64sha256 = (known after apply)
+      + content_base64sha512 = (known after apply)
+      + content_md5          = (known after apply)
+      + content_sha1         = (known after apply)
+      + content_sha256       = (known after apply)
+      + content_sha512       = (known after apply)
+...
+      + file_permission      = "0600"
+...
+      + id                   = (known after apply)
+...
+Saved the plan to: p
+...
+To perform exactly these actions, run the following command to apply:
+    choudoufu apply "p"
+```
+
+```text
+$ choudoufu apply -policies=all -policy-command='npx chant plan policy policy' p
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ -policies and -policy-command are experimental: what they read and print
+│ may change in a later release. A plan a policy denies is refused, and a
+│ policy that cannot run refuses the plan too.
+╵
+local_file.key: Creating...
+local_file.key: Creation complete after 0s [id=126c5b9321159fe81c1490a825545f9763e00ee2]
+
+Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
+```
+
+```text
+$ ls key.txt
+key.txt
+```
+
+`apply` with a saved plan checks it only when the flags are given again. Without them it checks nothing, even for a plan made with them. The check is a step in your own workflow, and anyone with the credentials can apply without it.
+
+## On every pull request
+
+terragucci runs the same checks in a pipeline, on the plan of every root a pull request changes. [One policy check, three languages](https://intentius.io/terragucci/guides/policy-three-ways/) writes this check in all three languages and runs each in `tf-plan`.
