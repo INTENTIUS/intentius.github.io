@@ -459,7 +459,7 @@ $ terraform show -json p | choudoufu policy-check -policies=builtin
 │ Error: Policy check failed
 │ 
 │ rego: opa eval failed:
-│ /private/tmp/claude-501/s/784836602965/scratchpad/tutorial/work/final4/terraform/page2/builtin/size.rego:6:
+│ /private/tmp/policy-tutorial/pub/terraform/page2/builtin/size.rego:6:
 │ to_number: strconv.ParseFloat: parsing "not a secret": invalid syntax
 │ (eval_builtin_error)
 │ 
@@ -484,8 +484,8 @@ $ tofu show -json p | choudoufu policy-check -policies=builtin
 │ Error: Policy check failed
 │ 
 │ rego: opa eval failed:
-│ /private/tmp/claude-501/s/784836602965/scratchpad/tutorial/work/final4/tofu/page2/builtin/size.rego:6:
-│ to_number: strconv.ParseFloat: parsing "not a secret": invalid syntax
+│ /private/tmp/policy-tutorial/pub/tofu/page2/builtin/size.rego:6: to_number:
+│ strconv.ParseFloat: parsing "not a secret": invalid syntax
 │ (eval_builtin_error)
 │ 
 │ A policy that cannot run fails the check.

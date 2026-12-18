@@ -163,7 +163,7 @@ it("denies a file that other users can read", async () => {
 ```text
 $ npx vitest run --reporter=verbose
 ...
- ✓ policy/file-permission.test.ts > denies a file that other users can read 2ms
+ ✓ policy/file-permission.test.ts > denies a file that other users can read 1ms
 ...
  Test Files  1 passed (1)
       Tests  1 passed (1)
@@ -316,7 +316,7 @@ Plan: 3 to add, 0 to change, 0 to destroy.
 
 ```text
 $ terraform show -json p | npx chant plan policy policy
-chant plan policy: inside-root (/private/tmp/claude-501/s/784836602965/scratchpad/tutorial/work/final4/terraform/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
+chant plan policy: inside-root (/private/tmp/policy-tutorial/pub/terraform/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
 $ echo $?
 1
 ```
@@ -326,7 +326,7 @@ $ echo $?
 
 ```text
 $ tofu show -json p | npx chant plan policy policy
-chant plan policy: inside-root (/private/tmp/claude-501/s/784836602965/scratchpad/tutorial/work/final4/tofu/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
+chant plan policy: inside-root (/private/tmp/policy-tutorial/pub/tofu/page1/policy/inside-root.ts): local_file.note: after.filename is known only after apply, so the policy cannot judge it from the plan. Ask r.isKnown("filename") first to decide what an unknown value means for this rule.
 $ echo $?
 1
 ```
