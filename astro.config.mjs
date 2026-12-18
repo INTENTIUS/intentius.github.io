@@ -15,9 +15,8 @@ export default defineConfig({
 		'/compare/control-planes/': '/compare/terraform-platforms/',
 		// chant, CDK and Pulumi is argued on the blog and in chant's docs.
 		'/compare/chant-cdk-and-pulumi/': 'https://intentius.io/chant/',
-		// The short link for policy checks on a Terraform or OpenTofu plan. It goes
-		// to the home page until the tutorial has a page of its own.
-		'/policy/': '/',
+		// The short link for policy checks on a Terraform or OpenTofu plan.
+		'/policy/': '/tutorials/policy/',
 	},
 	integrations: [
 		starlight({
@@ -86,6 +85,21 @@ export default defineConfig({
 						{ label: 'plywood', link: 'https://intentius.io/plywood/' },
 						{ label: 'terragucci', link: 'https://intentius.io/terragucci/' },
 						'accessible-ops',
+					],
+				},
+				{
+					label: 'Tutorials',
+					collapsed: true,
+					items: [
+						{
+							label: 'Rego, HCL or TypeScript: pick your policy',
+							items: [
+								{ label: 'The series', link: '/tutorials/policy/' },
+								'tutorials/policy/typescript',
+								'tutorials/policy/rego-and-hcl',
+								'tutorials/policy/plan-and-apply',
+							],
+						},
 					],
 				},
 				{
