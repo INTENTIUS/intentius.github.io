@@ -15,6 +15,9 @@ export default defineConfig({
 		'/compare/control-planes/': '/compare/terraform-platforms/',
 		// chant, CDK and Pulumi is argued on the blog and in chant's docs.
 		'/compare/chant-cdk-and-pulumi/': 'https://intentius.io/chant/',
+		// The short link for policy checks on a Terraform or OpenTofu plan. It goes
+		// to the home page until the tutorial has a page of its own.
+		'/policy/': '/',
 	},
 	integrations: [
 		starlight({
