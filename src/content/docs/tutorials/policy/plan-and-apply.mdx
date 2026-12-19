@@ -7,13 +7,13 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 `choudoufu plan` and `choudoufu apply` run the same checks as they work. A denied plan is printed, then refused. Nothing is saved or applied.
 
-choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. From `tofu`, it uses the root as it stands. From `terraform`, its first `init` rewrites the lock file for OpenTofu's registry. The first two pages need neither.
+choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. From `tofu`, it uses the root as it stands. From `terraform`, its first `init` rewrites the lock file for OpenTofu's registry. The earlier pages need neither.
 
 The policy flags are experimental and say so on every run.
 
 ## Set up
 
-Work in the second page's directory, with its `all/` policies and `file_permission = "0644"` in `main.tf`. To run the TypeScript policy too, install chant there and copy `policy/file-permission.ts` from the first page.
+Work in the Rego page's directory, with its `all/` policies and `file_permission = "0644"` in `main.tf`. To run the TypeScript policy too, install chant there and copy `policy/file-permission.ts` from the TypeScript page.
 
 ```bash
 npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild
@@ -203,5 +203,3 @@ key.txt
 ## On every pull request
 
 terragucci runs these checks in a pipeline, on every root a pull request changes. [One policy check, three languages](https://intentius.io/terragucci/guides/policy-three-ways/) shows each.
-
-Next, [see a denial in behold](/tutorials/policy/behold/).
