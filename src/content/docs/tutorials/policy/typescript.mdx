@@ -5,13 +5,13 @@ description: "Write a policy in TypeScript, test it, and run it on a plan from t
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-A policy reads the JSON that `show -json` prints for a plan. You need Node, and `terraform` or `tofu`.
+A policy is a rule a plan must pass. It reads the JSON that `show -json` prints for a plan. You need Node, and `terraform` or `tofu`. The last section also uses [`jq`](https://jqlang.org/download/).
 
 Each command has a Terraform tab and an OpenTofu tab. Pick one, and the series follows it.
 
 ## Make a plan
 
-In an empty directory, write `main.tf`. The `local` provider writes a file on your machine, so no account is needed.
+In an empty directory, write `main.tf`. This directory is the root. The `local` provider writes a file on your machine, so no account is needed.
 
 ```hcl
 # main.tf
@@ -74,15 +74,17 @@ Saved the plan to: p
 
 ## Install the runner
 
+Run this in the same directory.
+
 ```bash
 npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild vitest
 ```
 
-`@intentius/chant` runs the policies. The Terraform lexicon adds types and two ready-made checks. `esbuild` bundles each policy, and `vitest` runs the test below.
+`@intentius/chant` runs the policies. The lexicon is chant's Terraform package, with the types and two ready-made checks. `esbuild` bundles each policy, and `vitest` runs the test below.
 
 ## Write a policy
 
-A key file should be readable only by its owner. This policy denies any `local_file` created with another permission.
+A key file should be readable only by its owner. This policy denies any `local_file` created with another permission. Write it in a new `policy` directory.
 
 ```ts
 // policy/file-permission.ts
@@ -95,7 +97,9 @@ export default policy((plan) =>
 );
 ```
 
-Pipe the plan's JSON into `chant plan policy` and name the policy directory.
+`plan.creates` lists the resources the plan creates. `r.after` holds the values each will have, and `deny` records a denial. [Plan policies](https://intentius.io/chant/guide/plan-policies/) lists the rest.
+
+Pipe the plan's JSON into `chant plan policy`. The last word is the policy directory.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -170,7 +174,7 @@ $ npx vitest run --reporter=verbose
 ...
 ```
 
-`chant plan policy` skips `*.test.ts` files, so the test sits beside the policy. `runPolicyCommand`, in the same module, runs policy files in the sandbox as the command does.
+`chant plan policy` skips `*.test.ts` files, so the test sits beside the policy.
 
 ## Fix the root
 
@@ -228,7 +232,7 @@ $ echo $?
 
 ## A value known only after apply
 
-Some values exist only after apply, such as an ID or a name a provider picks. Add a file named by `random_pet` to `main.tf`.
+Some values exist only after apply, such as an ID or a name a provider picks. Append a file named by `random_pet` to `main.tf`.
 
 ```hcl
 resource "random_pet" "name" {}
@@ -240,7 +244,7 @@ resource "local_file" "note" {
 }
 ```
 
-Add a policy that keeps every file inside the root.
+Add a policy that keeps every file inside the root. `random` is a new provider, so run `init` again.
 
 ```ts
 // policy/inside-root.ts
@@ -334,7 +338,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-The plan does not know the file's name yet. Reading it stops the run with exit status 1 and nothing on stdout. A policy cannot pass a plan on a value it cannot see. To handle an unknown value, ask first with `isKnown`.
+The plan does not know the file's name yet. Reading it stops the run with exit status 1 and nothing on stdout. A policy cannot pass a plan on a value it cannot see. To handle an unknown value, ask first with `isKnown`. Replace the file with this.
 
 ```ts
 // policy/inside-root.ts
@@ -380,7 +384,7 @@ Two checks come with the lexicon. `TF030` denies a security group rule that open
 export { TF030, TF036 } from "@intentius/chant-lexicon-terraform/plan-rules";
 ```
 
-Both need a plan of an AWS root. This one uses placeholder keys and skips the provider's checks, so it plans without an AWS account. Its `init` downloads the AWS provider. Do not apply it.
+Both need a plan of an AWS root. This one uses placeholder keys and skips the provider's checks, so it plans without an AWS account. Its `init` downloads the AWS provider. Do not apply it. The file goes in an `aws` directory, and `-chdir=aws` runs a command there.
 
 ```hcl
 # aws/main.tf
@@ -494,9 +498,9 @@ $ echo $?
 
 ## Fail the job on a denial
 
-`chant plan policy` exits 0 whenever the policies ran, so a CI step must read the verdict. `jq -e '.denials == []'` exits 1 on a denial and 4 on no input, which covers policies that could not run.
+`chant plan policy` exits 0 whenever the policies ran, so a CI step must read the verdict. `jq -e '.denials == []'` exits 1 on a denial and 4 on no input, which covers policies that could not run. The job sees `jq`'s status.
 
-The root passes.
+The root passes. A warning does not fail the job.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">

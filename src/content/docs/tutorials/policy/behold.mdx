@@ -5,13 +5,13 @@ description: "Check a saved plan in behold and see the denied resource on the gr
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-behold draws a Terraform project as a graph. Its Policy tab runs the last page's policy on a saved plan and rings the resource it denies.
+behold is a local web page that draws a Terraform project as a graph. The page reads the project and changes nothing. The Policy tab runs the policies in `policy/` on a saved plan and rings the resource they deny.
 
 Work in the same directory. It holds `main.tf`, the `policy/` directory and `plan-0644.json`, the plan the policy denied.
 
 ## Declare the providers
 
-behold draws a root that declares its providers. Add this to the top of `main.tf`.
+behold skips a root with no `terraform` or `provider` block. Add this to the top of `main.tf`. It needs no new `init`.
 
 ```hcl
 terraform {
@@ -32,21 +32,21 @@ behold → http://localhost:4600
   detected: environments [(none declared — env picker shows only source)]  lexicons []
 ```
 
-Open the address it prints.
+Open the address it prints. The graph also shows the `aws` directory from the ready-made check.
 
 ## Check the plan
 
-Open the **Policy** tab. Under **Saved plans**, click `plan-0644.json`.
+Open the **Policy** tab. Next to **Saved plans**, click `plan-0644.json`.
 
 ![behold's Policy tab shows the plan denied, and the local_file.key card is ringed on the graph.](../../../../assets/tutorials/policy/behold-denied.png)
 
-The block shows the message the policy wrote. The `local_file.key` card has a ring and a "1 denial" tag. Click the card to read the finding beside its source. Open **create** under the finding to see what the plan sets, `file_permission 0644` among it.
+The block shows the message the policy wrote. The `local_file.key` card has a ring and a "1 denial" tag. Click the card to read the finding beside its source. Open **create** under the finding to see what the plan sets, `file_permission 0644` among it. The source already says `0600`. The saved plan is older.
 
 The page's address now ends in `?check=plan-0644.json`. Anyone serving the same project can open that link and get the same check.
 
 ## Fix it and watch
 
-`main.tf` already has `file_permission = "0600"` from the last page. Plan again and save the plan over the old file.
+`main.tf` already has `file_permission = "0600"` from the last page. Plan again and save the plan over the old file, so behold checks it again.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -75,7 +75,7 @@ The plan passes with one warning, from the `inside-root` policy. A warning gets 
 
 ## What behold checks
 
-behold runs TypeScript policies on a plan you saved. It does not run `plan`, and it needs no cloud account. Values the plan marks sensitive are replaced before a message is shown.
+behold runs TypeScript policies only, on a plan you saved. It does not run `plan`, and it needs no cloud account. Values the plan marks sensitive are replaced before a message is shown.
 
 A denial from a pipeline shows in the same tab. [Check a plan against your policies](https://intentius.io/behold/using/policy/) covers both.
 
