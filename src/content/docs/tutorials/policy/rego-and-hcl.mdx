@@ -253,80 +253,6 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-This file calls `core::keys`, a function the evaluator does not support.
-
-```hcl
-# unsupported/require_tags.policy.hcl
-policy {
-  required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 6.0.0, < 7.0.0"
-    }
-  }
-}
-
-resource_policy "aws_*" "require_tags" {
-  enforcement_level = "mandatory_overridable"
-
-  enforce {
-    condition     = attrs.tags != null && core::length(core::keys(attrs.tags)) > 0
-    error_message = "All AWS resources must have at least one tag."
-  }
-}
-```
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=unsupported
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
-│ supported by choudoufu's .policy.hcl evaluator; it supports
-│ core::getresources and core::length
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=unsupported
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
-│ supported by choudoufu's .policy.hcl evaluator; it supports
-│ core::getresources and core::length
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
 ## Both in one directory
 
 One directory can hold `*.rego` and `*.policy.hcl` files. Every policy in it runs.
@@ -422,6 +348,80 @@ $ tofu show -json p | choudoufu policy-check -policies=empty
 │ Error: Policy check failed
 │ 
 │ the policy directory empty holds no policy files (*.rego, *.policy.hcl)
+╵
+$ echo $?
+1
+```
+
+</TabItem>
+</Tabs>
+
+An unsupported function fails the check and is named. This file calls `core::keys`, which choudoufu's evaluator does not support.
+
+```hcl
+# unsupported/require_tags.policy.hcl
+policy {
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = ">= 6.0.0, < 7.0.0"
+    }
+  }
+}
+
+resource_policy "aws_*" "require_tags" {
+  enforcement_level = "mandatory_overridable"
+
+  enforce {
+    condition     = attrs.tags != null && core::length(core::keys(attrs.tags)) > 0
+    error_message = "All AWS resources must have at least one tag."
+  }
+}
+```
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform show -json p | choudoufu policy-check -policies=unsupported
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ policy-check is experimental: what it reads and prints may change in a
+│ later release.
+╵
+╷
+│ Error: Policy check failed
+│ 
+│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
+│ supported by choudoufu's .policy.hcl evaluator; it supports
+│ core::getresources and core::length
+│ 
+│ A policy that cannot run fails the check.
+╵
+$ echo $?
+1
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu show -json p | choudoufu policy-check -policies=unsupported
+╷
+│ Warning: Policy checks are experimental
+│ 
+│ policy-check is experimental: what it reads and prints may change in a
+│ later release.
+╵
+╷
+│ Error: Policy check failed
+│ 
+│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
+│ supported by choudoufu's .policy.hcl evaluator; it supports
+│ core::getresources and core::length
+│ 
+│ A policy that cannot run fails the check.
 ╵
 $ echo $?
 1
