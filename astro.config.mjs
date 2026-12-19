@@ -96,9 +96,9 @@ export default defineConfig({
 							items: [
 								{ label: 'The series', link: '/tutorials/policy/' },
 								'tutorials/policy/typescript',
+								'tutorials/policy/behold',
 								'tutorials/policy/rego-and-hcl',
 								'tutorials/policy/plan-and-apply',
-								'tutorials/policy/behold',
 							],
 						},
 					],

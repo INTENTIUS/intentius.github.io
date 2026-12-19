@@ -6,9 +6,9 @@ description: "Check the plans you make with Terraform or OpenTofu against polici
 Four short tutorials. Each runs on a laptop with no cloud account, on a plan from `terraform` or `tofu`.
 
 1. [Write a policy in TypeScript](/tutorials/policy/typescript/). Test it, run it over `show -json`, and fail a CI job on a denial.
-2. [Use Rego or `.policy.hcl`](/tutorials/policy/rego-and-hcl/). Check the same plan with your Rego and `.policy.hcl` files.
-3. [Check inside plan and apply](/tutorials/policy/plan-and-apply/). A denied plan is never saved or applied.
-4. [See a denial in behold](/tutorials/policy/behold/). The denied resource is ringed on a graph of the project.
+2. [See a denial in behold](/tutorials/policy/behold/). The denied resource is ringed on a graph of the project.
+3. [Use Rego or `.policy.hcl`](/tutorials/policy/rego-and-hcl/). Check the same plan with your Rego and `.policy.hcl` files.
+4. [Check inside plan and apply](/tutorials/policy/plan-and-apply/). A denied plan is never saved or applied.
 
 ## Where each language runs
 
@@ -18,4 +18,4 @@ Four short tutorials. Each runs on a laptop with no cloud account, on a plan fro
 | Rego | `choudoufu policy-check` | `choudoufu plan -policies` | [terragucci](https://intentius.io/terragucci/guides/policy-three-ways/) |
 | `.policy.hcl` | `choudoufu policy-check` | `choudoufu plan -policies` | [terragucci](https://intentius.io/terragucci/guides/policy-three-ways/) |
 
-The first three pages cover the first two columns.
+The TypeScript, Rego and plan pages cover the first two columns.
