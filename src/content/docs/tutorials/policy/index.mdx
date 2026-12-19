@@ -3,11 +3,12 @@ title: "Rego, HCL or TypeScript: pick your policy"
 description: "Check the plans you make with Terraform or OpenTofu against policies in the language you choose, starting on your own machine."
 ---
 
-Three short tutorials. Each runs on a laptop with no cloud account, on a plan from `terraform` or `tofu`.
+Four short tutorials. Each runs on a laptop with no cloud account, on a plan from `terraform` or `tofu`.
 
 1. [Write a policy in TypeScript](/tutorials/policy/typescript/). Test it, run it over `show -json`, and fail a CI job on a denial.
 2. [Use Rego or `.policy.hcl`](/tutorials/policy/rego-and-hcl/). Check the same plan with your Rego and `.policy.hcl` files.
 3. [Check inside plan and apply](/tutorials/policy/plan-and-apply/). A denied plan is never saved or applied.
+4. [See a denial in behold](/tutorials/policy/behold/). The denied resource is ringed on a graph of the project.
 
 ## Where each language runs
 
@@ -17,4 +18,4 @@ Three short tutorials. Each runs on a laptop with no cloud account, on a plan fr
 | Rego | `choudoufu policy-check` | `choudoufu plan -policies` | [terragucci](https://intentius.io/terragucci/guides/policy-three-ways/) |
 | `.policy.hcl` | `choudoufu policy-check` | `choudoufu plan -policies` | [terragucci](https://intentius.io/terragucci/guides/policy-three-ways/) |
 
-The three pages cover the first two columns.
+The first three pages cover the first two columns.
