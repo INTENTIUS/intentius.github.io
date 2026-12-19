@@ -98,6 +98,7 @@ export default defineConfig({
 								'tutorials/policy/typescript',
 								'tutorials/policy/rego-and-hcl',
 								'tutorials/policy/plan-and-apply',
+								'tutorials/policy/behold',
 							],
 						},
 					],
