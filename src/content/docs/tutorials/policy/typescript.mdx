@@ -1,17 +1,17 @@
 ---
-title: "A policy on the plan you already make"
-description: "Write a policy in TypeScript, test it, and run it over the plan from terraform or tofu. No cloud account needed."
+title: "Write a policy in TypeScript"
+description: "Write a policy in TypeScript, test it, and run it on a plan from terraform or tofu. No cloud account needed."
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-You keep planning with `terraform` or `tofu`. A policy reads the JSON that `show -json` prints for the plan, and one npm package runs it. You need Node and one of the two programs.
+A policy reads the JSON that `show -json` prints for a plan. You need Node, and `terraform` or `tofu`.
 
-Each command has a tab for Terraform and a tab for OpenTofu. Pick one and the rest of the series follows it.
+Each command has a Terraform tab and an OpenTofu tab. Pick one, and the series follows it.
 
 ## Make a plan
 
-In an empty directory, write `main.tf`. The `local` provider writes a file on your own machine, so the plan needs no account.
+In an empty directory, write `main.tf`. The `local` provider writes a file on your machine, so no account is needed.
 
 ```hcl
 # main.tf
@@ -78,11 +78,11 @@ Saved the plan to: p
 npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild vitest
 ```
 
-`@intentius/chant` runs the policies, and the Terraform lexicon gives them their types and two ready-made checks. chant bundles each policy with `esbuild` before it runs it. `vitest` runs the test further down.
+`@intentius/chant` runs the policies. The Terraform lexicon adds types and two ready-made checks. `esbuild` bundles each policy, and `vitest` runs the test below.
 
 ## Write a policy
 
-A key file should be readable by its owner alone. This policy denies every `local_file` the plan creates with any other permission.
+A key file should be readable only by its owner. This policy denies any `local_file` created with another permission.
 
 ```ts
 // policy/file-permission.ts
@@ -95,7 +95,7 @@ export default policy((plan) =>
 );
 ```
 
-Pipe the plan's JSON into `chant plan policy` and name the directory that holds the policies.
+Pipe the plan's JSON into `chant plan policy` and name the policy directory.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -120,11 +120,11 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-The verdict is one JSON document on stdout, with a `denials` array and a `warnings` array. The `rule` is the policy's name, taken here from the file's name. The exit status is 0 because the policies ran. A denial is in the document, and the last step on this page turns it into a failed job.
+The verdict is JSON on stdout, with a `denials` array and a `warnings` array. `rule` is the policy's name, here the file's name. The exit status is 0 because the policies ran. The last step on this page fails a job on a denial.
 
 ## Test the policy
 
-Save the plan as JSON, so the test has a plan to read.
+Save the plan as JSON for the test to read.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -143,7 +143,7 @@ $ tofu show -json p > plan-0644.json
 </TabItem>
 </Tabs>
 
-`checkPlan` runs a policy in the test's own process and returns the verdict.
+`checkPlan` runs a policy inside the test and returns the verdict.
 
 ```ts
 // policy/file-permission.test.ts
@@ -170,7 +170,7 @@ $ npx vitest run --reporter=verbose
 ...
 ```
 
-`chant plan policy` skips `*.test.ts` files, so the test sits beside the policy. The same module has `runPolicyCommand`, which runs policy files in the sandbox the way the command does.
+`chant plan policy` skips `*.test.ts` files, so the test sits beside the policy. `runPolicyCommand`, in the same module, runs policy files in the sandbox as the command does.
 
 ## Fix the root
 
@@ -228,7 +228,7 @@ $ echo $?
 
 ## A value known only after apply
 
-Some values exist only once the apply runs, such as an ID or a name a provider picks. Add a file whose name comes from `random_pet` to `main.tf`.
+Some values exist only after apply, such as an ID or a name a provider picks. Add a file named by `random_pet` to `main.tf`.
 
 ```hcl
 resource "random_pet" "name" {}
@@ -334,7 +334,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-The plan does not know the new file's name yet. Reading it stops the run with exit status 1 and nothing on stdout, so a policy that cannot see a value never passes the plan by accident. A policy that can decide what an unknown value means asks first with `isKnown`.
+The plan does not know the file's name yet. Reading it stops the run with exit status 1 and nothing on stdout. A policy cannot pass a plan on a value it cannot see. To handle an unknown value, ask first with `isKnown`.
 
 ```ts
 // policy/inside-root.ts
@@ -373,14 +373,14 @@ $ echo $?
 
 ## Run a ready-made check
 
-The Terraform lexicon ships two checks over the plan. `TF030` denies a security group rule that opens SSH or RDP, or the MySQL or PostgreSQL port, to `0.0.0.0/0` or `::/0`. `TF036` warns on an EBS volume that is not encrypted. Export them from a directory of their own.
+Two checks come with the lexicon. `TF030` denies a security group rule that opens SSH or RDP, or a MySQL or PostgreSQL port, to `0.0.0.0/0` or `::/0`. `TF036` warns on an unencrypted EBS volume. Export them from their own directory.
 
 ```ts
 // ready-made/aws.ts
 export { TF030, TF036 } from "@intentius/chant-lexicon-terraform/plan-rules";
 ```
 
-Both read AWS resources, so they need a plan of an AWS root. This one gives the AWS provider placeholder keys and tells it not to check them. It plans without an AWS account, and its `init` downloads the AWS provider. Do not apply it.
+Both need a plan of an AWS root. This one uses placeholder keys and skips the provider's checks, so it plans without an AWS account. Its `init` downloads the AWS provider. Do not apply it.
 
 ```hcl
 # aws/main.tf
@@ -494,7 +494,7 @@ $ echo $?
 
 ## Fail the job on a denial
 
-`chant plan policy` exits 0 whenever the policies ran, so a CI step reads the verdict. `jq -e` exits 1 when its expression is false and 4 when it gets no input. Piped into `jq -e '.denials == []'`, the verdict fails the job on a denial and on policies that could not run.
+`chant plan policy` exits 0 whenever the policies ran, so a CI step must read the verdict. `jq -e '.denials == []'` exits 1 on a denial and 4 on no input, which covers policies that could not run.
 
 The root passes.
 
@@ -573,4 +573,4 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-Next, [the Rego or `.policy.hcl` you already have](/tutorials/policy/rego-and-hcl/) runs over the same plan.
+Next, [use Rego or `.policy.hcl`](/tutorials/policy/rego-and-hcl/) on the same plan.
