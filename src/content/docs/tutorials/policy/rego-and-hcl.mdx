@@ -5,13 +5,15 @@ description: "Check a plan from terraform or tofu with your Rego and .policy.hcl
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-`choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. It needs no `init` and reads no configuration, state or backend. Keep planning with `terraform` or `tofu`.
+choudoufu is a fork of OpenTofu. This page uses one command of it. `choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. It needs no `init` and reads no configuration, state or backend. Keep planning with `terraform` or `tofu`. It changes nothing in your root.
+
+Rego is the policy language of Open Policy Agent (OPA).
 
 `.policy.hcl` is HashiCorp's policy file format. choudoufu has its own evaluator for it. A construct the evaluator does not support fails the check and is named.
 
 ## Install
 
-Each release has one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux.
+Each release has one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux with the GitHub CLI. Without `gh`, download the `.tar.gz` for your platform from that page and unpack it.
 
 ```bash
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -20,7 +22,13 @@ gh release download -R INTENTIUS/choudoufu --pattern "*_${os}_${arch}.tar.gz"
 tar xzf choudoufu_*_"${os}"_"${arch}".tar.gz
 ```
 
-Put `choudoufu` on your `PATH`. Rego also needs [OPA](https://www.openpolicyagent.org/docs/latest/#1-download-opa) 1.0 or later on `PATH`. choudoufu never downloads it.
+Put `choudoufu` on your `PATH`. This does it for the current terminal.
+
+```bash
+export PATH="$PWD:$PATH"
+```
+
+Rego also needs OPA 1.0 or later on `PATH`. choudoufu never downloads it. `brew install opa` installs it on macOS. Other platforms have a binary on [OPA's releases page](https://github.com/open-policy-agent/opa/releases).
 
 ```text
 $ opa version
@@ -34,7 +42,16 @@ Rego Version: v1
 
 ## Make a plan
 
-Copy the TypeScript page's original `main.tf` into a new directory. Its `file_permission` is `"0644"`. Plan it.
+In a new directory, write `main.tf` and plan it.
+
+```hcl
+# main.tf
+resource "local_file" "key" {
+  filename        = "${path.module}/key.txt"
+  content         = "not a secret"
+  file_permission = "0644"
+}
+```
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -87,6 +104,8 @@ Saved the plan to: p
 </Tabs>
 
 ## Rego
+
+Write this in a new `rego` directory.
 
 ```rego
 # rego/file_permission.rego
@@ -148,7 +167,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-`policy-check` is experimental and says so on every run. All messages go to stderr. With `-json`, stdout holds the same `{"denials":[...],"warnings":[...]}` document chant prints.
+`policy-check` exits 1 on a denial. `chant plan policy` exits 0 and leaves the verdict to its caller. `policy-check` is experimental and says so on every run. All messages go to stderr. With `-json`, stdout holds the same `{"denials":[...],"warnings":[...]}` document chant prints.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -186,6 +205,8 @@ $ echo $?
 </Tabs>
 
 ## `.policy.hcl`
+
+The same rule as a `.policy.hcl` file goes in an `hcl` directory.
 
 ```hcl
 # hcl/file_permission.policy.hcl
@@ -309,9 +330,9 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-## What fails closed
+## When a policy cannot run
 
-A policy that cannot run fails the check as a denial does. It exits 1 and leaves stdout empty under `-json`. A directory with no policy files is refused.
+A policy that cannot run fails the check as a denial does. It exits 1 and leaves stdout empty under `-json`. A directory with no policy files is refused. Make one with `mkdir empty`.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -497,7 +518,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-Without `opa` on `PATH`, the Rego policies cannot run.
+Without `opa` on `PATH`, the Rego policies cannot run. This run took it off `PATH`.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">

@@ -1,25 +1,25 @@
 ---
 title: "Check inside plan and apply"
-description: "Run the checks inside plan and apply. A denied plan is never saved or applied."
+description: "Run the checks inside plan and apply. A denied plan is not saved or applied."
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 `choudoufu plan` and `choudoufu apply` run the same checks as they work. A denied plan is printed, then refused. Nothing is saved or applied.
 
-choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. From `tofu`, it uses the root as it stands. From `terraform`, its first `init` rewrites the lock file for OpenTofu's registry. The earlier pages need neither.
+choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. From `tofu`, it uses the root as it stands. From `terraform`, its first `init` rewrites the lock file for OpenTofu's registry. To go back to `terraform`, run `terraform init` again.
 
 The policy flags are experimental and say so on every run.
 
 ## Set up
 
-Work in the Rego page's directory, with its `all/` policies and `file_permission = "0644"` in `main.tf`. To run the TypeScript policy too, install chant there and copy `policy/file-permission.ts` from the TypeScript page.
+Work in the Rego page's directory, with its `all/` policies. Set `file_permission` back to `"0644"` in `main.tf`. Install chant there, and copy `policy/file-permission.ts` from the TypeScript page into a new `policy` directory.
 
 ```bash
 npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild
 ```
 
-Then initialise the root with choudoufu. Pick the tab for the program that last ran `init` here.
+Then initialise the root with choudoufu. Pick the tab for the program you planned with on the Rego page.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -200,6 +200,8 @@ key.txt
 
 `apply` checks a saved plan only when the flags are given again, even for a plan made with them. Anyone with the credentials can apply without the check.
 
+The apply wrote `key.txt` and a state file in this directory. Nothing left your machine.
+
 ## On every pull request
 
-terragucci runs these checks in a pipeline, on every root a pull request changes. [One policy check, three languages](https://intentius.io/terragucci/guides/policy-three-ways/) shows each.
+terragucci runs Terraform and OpenTofu on pull requests. It runs these checks in a pipeline, on every root a pull request changes. [One policy check, three languages](https://intentius.io/terragucci/guides/policy-three-ways/) shows each.
