@@ -1,17 +1,17 @@
 ---
-title: "The Rego or .policy.hcl you already have"
-description: "Check the plan from terraform or tofu against your Rego and .policy.hcl files, with a binary that only reads the plan."
+title: "Use Rego or .policy.hcl"
+description: "Check a plan from terraform or tofu with your Rego and .policy.hcl files."
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-Policies you already keep in Rego or in `.policy.hcl` files can judge the same plan JSON as the first page. `choudoufu policy-check` reads the plan on stdin, runs the policies, and exits 1 on a denial. It reads no configuration, state or backend and needs no `init`, so your plans still come from `terraform` or `tofu`.
+`choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. It needs no `init` and reads no configuration, state or backend. Keep planning with `terraform` or `tofu`.
 
-`.policy.hcl` is HashiCorp's policy file format. choudoufu reads it with its own evaluator, and a construct that evaluator does not support fails the check with its name.
+`.policy.hcl` is HashiCorp's policy file format. choudoufu has its own evaluator for it. A construct the evaluator does not support fails the check and is named.
 
 ## Install
 
-Each choudoufu release publishes one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux.
+Each release has one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux.
 
 ```bash
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
@@ -20,7 +20,7 @@ gh release download -R INTENTIUS/choudoufu --pattern "*_${os}_${arch}.tar.gz"
 tar xzf choudoufu_*_"${os}"_"${arch}".tar.gz
 ```
 
-Then put `choudoufu` on your `PATH`. Rego policies also need [OPA](https://www.openpolicyagent.org/docs/latest/#1-download-opa) 1.0 or later on `PATH`. choudoufu runs `opa` and never downloads it.
+Put `choudoufu` on your `PATH`. Rego also needs [OPA](https://www.openpolicyagent.org/docs/latest/#1-download-opa) 1.0 or later on `PATH`. choudoufu never downloads it.
 
 ```text
 $ opa version
@@ -34,7 +34,7 @@ Rego Version: v1
 
 ## Make a plan
 
-Copy the `main.tf` the first page started with into a new directory. Its `file_permission` is `"0644"`. Plan it.
+Copy the first page's original `main.tf` into a new directory. Its `file_permission` is `"0644"`. Plan it.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -101,7 +101,7 @@ deny contains {"msg": msg, "resource": rc.address} if {
 }
 ```
 
-The input is the plan document, and the syntax is Rego 1.0 in package `main`. A rule named `deny` or `violation` denies the plan, and so does one with a suffix such as `deny_public`. A `warn` rule warns.
+The input is the plan document. The syntax is Rego 1.0 in package `main`. A `deny` or `violation` rule denies the plan, with or without a suffix such as `deny_public`. A `warn` rule warns.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -148,7 +148,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-`policy-check` is experimental, and every run prints the warning at the top. That warning and every other message go to stderr. With `-json`, stdout holds the same `{"denials":[...],"warnings":[...]}` document chant prints.
+`policy-check` is experimental and says so on every run. All messages go to stderr. With `-json`, stdout holds the same `{"denials":[...],"warnings":[...]}` document chant prints.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -329,7 +329,7 @@ $ echo $?
 
 ## Both in one directory
 
-A directory can hold `*.rego` and `*.policy.hcl` files together, and every policy in it runs.
+One directory can hold `*.rego` and `*.policy.hcl` files. Every policy in it runs.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -385,7 +385,7 @@ $ echo $?
 
 ## What fails closed
 
-A policy that cannot run fails the check the same way a denial does, with exit status 1, and leaves stdout empty under `-json`. A directory with no policy files is refused.
+A policy that cannot run fails the check as a denial does. It exits 1 and leaves stdout empty under `-json`. A directory with no policy files is refused.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -430,7 +430,7 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-A Rego builtin that fails stops the check with an error, and the rule is never read as passing. `to_number` cannot read `"not a secret"` as a number.
+A Rego builtin that fails stops the check with an error. `to_number` cannot read `"not a secret"` as a number.
 
 ```rego
 # builtin/size.rego
@@ -614,6 +614,6 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-Without `-json`, a check that passes prints `Policy check passed.` on stdout. In CI the exit status is enough, since a denial and a policy that cannot run both exit 1.
+Without `-json`, a passing check prints `Policy check passed.` on stdout. In CI the exit status is enough. A denial and a policy that cannot run both exit 1.
 
-Next, [refuse the plan itself](/tutorials/policy/plan-and-apply/) runs these checks inside `plan` and `apply`.
+Next, [check inside plan and apply](/tutorials/policy/plan-and-apply/).
