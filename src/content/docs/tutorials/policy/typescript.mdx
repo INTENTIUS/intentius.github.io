@@ -496,6 +496,42 @@ $ echo $?
 </TabItem>
 </Tabs>
 
+## Run a whole set
+
+The lexicon also has four rule sets, named `aws`, `azure`, `gcp` and `checkov`. Each is exported from its own path. This file takes every rule in the `aws` set.
+
+```ts
+// sets/aws.ts
+export * from "@intentius/chant-lexicon-terraform/plan-rules/aws";
+```
+
+Run it on the same plan. `TF213` denies the open SSH port.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```text
+$ terraform -chdir=aws show -json p | npx chant plan policy sets
+{"denials":[{"rule":"TF213","resource":"aws_security_group.ssh","message":"aws_security_group.ssh ingress rule 1 allows ingress from 0.0.0.0/0 on tcp port 22. Only TCP or UDP port 80 or 443 should be open to the internet; restrict the CIDR to the sources that need it."}],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```text
+$ tofu -chdir=aws show -json p | npx chant plan policy sets
+{"denials":[{"rule":"TF213","resource":"aws_security_group.ssh","message":"aws_security_group.ssh ingress rule 1 allows ingress from 0.0.0.0/0 on tcp port 22. Only TCP or UDP port 80 or 443 should be open to the internet; restrict the CIDR to the sources that need it."}],"warnings":[]}
+$ echo $?
+0
+```
+
+</TabItem>
+</Tabs>
+
+[Rule sets](https://intentius.io/chant/lexicons/terraform/rule-sets/) lists each set's rules and how to turn a set on for `chant audit`.
+
 ## Fail the job on a denial
 
 `chant plan policy` exits 0 whenever the policies ran, so a CI step must read the verdict. `jq -e '.denials == []'` exits 1 on a denial and 4 on no input, which covers policies that could not run. The job sees `jq`'s status.
