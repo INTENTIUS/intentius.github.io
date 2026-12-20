@@ -11,6 +11,22 @@ Rego is the policy language of Open Policy Agent (OPA).
 
 `.policy.hcl` is HashiCorp's policy file format. choudoufu has its own evaluator for it. A construct the evaluator does not support fails the check and is named.
 
+## Rego or `.policy.hcl`
+
+Both check the same plan and give the same verdict here. They differ in how a rule is written.
+
+| | Rego | `.policy.hcl` |
+|---|---|---|
+| From | Open Policy Agent, Apache 2.0 | HashiCorp |
+| Needs | choudoufu and OPA 1.0 or later | choudoufu |
+| A rule sees | The whole plan document | One resource: `attrs`, `prior_attrs` and `meta` |
+| Other resources | Read from the same document | `core::getresources` |
+| Deny or warn | The rule's name: `deny`, `violation` or `warn` | `enforcement_level`: `mandatory` and `mandatory_overridable` deny, `advisory` warns |
+| Functions | Rego's builtins, except those that reach the network or read the environment | `core::getresources` and `core::length` |
+| Used outside Terraform | Yes, for Kubernetes, CI and APIs | No |
+
+[Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md) lists what choudoufu reads of each.
+
 ## Install
 
 Each release has one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux with the GitHub CLI. Without `gh`, download the `.tar.gz` for your platform from that page and unpack it.
