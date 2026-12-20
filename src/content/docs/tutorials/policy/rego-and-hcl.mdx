@@ -19,10 +19,11 @@ Both check the same plan and give the same verdict here. They differ in how a ru
 |---|---|---|
 | From | Open Policy Agent, Apache 2.0 | HashiCorp |
 | Needs | choudoufu and OPA 1.0 or later | choudoufu |
-| A rule sees | The whole plan document | One resource: `attrs`, `prior_attrs` and `meta` |
+| A rule sees | The whole plan document | One resource (`attrs`, `prior_attrs` and `meta`), one provider configuration or one module call |
 | Other resources | Read from the same document | `core::getresources` |
 | Deny or warn | The rule's name: `deny`, `violation` or `warn` | `enforcement_level`: `mandatory` and `mandatory_overridable` deny, `advisory` warns |
-| Functions | Rego's builtins, except those that reach the network or read the environment | `core::getresources` and `core::length` |
+| Functions | Rego's builtins, except those that reach the network or read the environment | The `core::` functions, except `core::gethttprequest` and `core::getdatasource` |
+| Tests | `opa test` | `.policytest.hcl` files, run by `choudoufu policy-test` |
 | Used outside Terraform | Yes, for Kubernetes, CI and APIs | No |
 
 [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md) lists what choudoufu reads of each.
@@ -393,25 +394,23 @@ $ echo $?
 </TabItem>
 </Tabs>
 
-An unsupported function fails the check and is named. This file calls `core::keys`, which choudoufu's evaluator does not support.
+A refused function fails the check and is named. This file calls `core::gethttprequest`, which choudoufu refuses because the check reaches no network.
 
 ```hcl
-# unsupported/require_tags.policy.hcl
+# unsupported/fetch.policy.hcl
 policy {
   required_providers {
-    aws = {
-      source  = "hashicorp/aws"
-      version = ">= 6.0.0, < 7.0.0"
+    local = {
+      source  = "hashicorp/local"
+      version = ">= 2.0.0"
     }
   }
 }
 
-resource_policy "aws_*" "require_tags" {
-  enforcement_level = "mandatory_overridable"
-
+resource_policy "local_file" "fetch" {
   enforce {
-    condition     = attrs.tags != null && core::length(core::keys(attrs.tags)) > 0
-    error_message = "All AWS resources must have at least one tag."
+    condition     = core::gethttprequest("https://example.com").status_code == 200
+    error_message = "The check could not reach example.com."
   }
 }
 ```
@@ -430,9 +429,10 @@ $ terraform show -json p | choudoufu policy-check -policies=unsupported
 ╷
 │ Error: Policy check failed
 │ 
-│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
-│ supported by choudoufu's .policy.hcl evaluator; it supports
-│ core::getresources and core::length
+│ policy.hcl: fetch.policy.hcl:12: function "core::gethttprequest" is refused
+│ by choudoufu's .policy.hcl evaluator: it makes an HTTP request, and
+│ choudoufu's policy check reaches no network (the Rego evaluator refuses
+│ http.send for the same reason)
 │ 
 │ A policy that cannot run fails the check.
 ╵
@@ -454,9 +454,10 @@ $ tofu show -json p | choudoufu policy-check -policies=unsupported
 ╷
 │ Error: Policy check failed
 │ 
-│ policy.hcl: require_tags.policy.hcl:14: function "core::keys" is not
-│ supported by choudoufu's .policy.hcl evaluator; it supports
-│ core::getresources and core::length
+│ policy.hcl: fetch.policy.hcl:12: function "core::gethttprequest" is refused
+│ by choudoufu's .policy.hcl evaluator: it makes an HTTP request, and
+│ choudoufu's policy check reaches no network (the Rego evaluator refuses
+│ http.send for the same reason)
 │ 
 │ A policy that cannot run fails the check.
 ╵
