@@ -5,7 +5,7 @@ description: "Check a plan from terraform or tofu with your Rego and .policy.hcl
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-choudoufu is a fork of OpenTofu. This page uses one command of it. `choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. It needs no `init` and reads no configuration, state or backend. Keep planning with `terraform` or `tofu`. It changes nothing in your root.
+choudoufu is a fork of OpenTofu. This page uses two commands of it. `choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. `choudoufu policy-test` tests `.policy.hcl` files against mock resources. Neither needs `init` or reads configuration, state or backend. Keep planning with `terraform` or `tofu`. It changes nothing in your root.
 
 Rego is the policy language of Open Policy Agent (OPA).
 
@@ -290,6 +290,73 @@ $ echo $?
 
 </TabItem>
 </Tabs>
+
+## Test the `.policy.hcl` policy
+
+A `.policytest.hcl` file holds mock resources. Each `resource` block that a policy matches is a case. It passes when the policy passes it, or when the policy fails it and the block sets `expect_failure = true`. Write this beside the policy.
+
+```hcl
+# hcl/file_permission.policytest.hcl
+resource "local_file" "owner_only" {
+  attrs = {
+    filename        = "key.txt"
+    content         = "not a secret"
+    file_permission = "0600"
+  }
+}
+
+resource "local_file" "readable" {
+  attrs = {
+    filename        = "key.txt"
+    content         = "not a secret"
+    file_permission = "0644"
+  }
+  expect_failure = true
+}
+```
+
+`attrs` holds the values the resource will have. A block with `attrs` alone is a create, so the policy's `operations = ["create"]` matches both.
+
+`choudoufu policy-test` runs every test file under `-policies` against the policies there. It reads no configuration or state, and plans nothing.
+
+```text
+$ choudoufu policy-test -policies=hcl
+hcl/file_permission.policytest.hcl
+  resource.local_file.owner_only: pass
+  resource.local_file.readable: pass (failed as expected)
+2 passed, 0 failed.
+╷
+│ Warning: Policy tests are experimental
+│ 
+│ policy-test is experimental: what it reads and prints may change in a later
+│ release.
+╵
+$ echo $?
+0
+```
+
+The results go to stdout. The warning goes to stderr and prints on every run, as it does for `policy-check`. `policy-check` ignores files that are not policies, so the test can stay in `hcl`.
+
+Delete `expect_failure = true` and run again. The case now expects a pass, and the policy fails it.
+
+```text
+$ choudoufu policy-test -policies=hcl
+hcl/file_permission.policytest.hcl
+  resource.local_file.owner_only: pass
+  resource.local_file.readable: fail: expected the policies to pass, and they failed:
+      hcl/file_permission.policy.hcl: resource_policy "local_file" "file_permission": local_file must have file_permission "0600"
+1 passed, 1 failed.
+╷
+│ Warning: Policy tests are experimental
+│ 
+│ policy-test is experimental: what it reads and prints may change in a later
+│ release.
+╵
+$ echo $?
+1
+```
+
+A failed case exits 1, and so does a test file that cannot run. Put `expect_failure = true` back.
 
 ## Both in one directory
 
