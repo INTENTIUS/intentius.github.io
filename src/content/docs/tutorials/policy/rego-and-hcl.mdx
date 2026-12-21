@@ -22,7 +22,7 @@ Both check the same plan and give the same verdict here. They differ in how a ru
 | A rule sees | The whole plan document | One resource (`attrs`, `prior_attrs` and `meta`), one provider configuration or one module call |
 | Other resources | Read from the same document | `core::getresources` |
 | Deny or warn | The rule's name: `deny`, `violation` or `warn` | `enforcement_level`: `mandatory` and `mandatory_overridable` deny, `advisory` warns |
-| Functions | Rego's builtins, except those that reach the network or read the environment | The `core::` functions, except `core::gethttprequest` and `core::getdatasource` |
+| Functions | Rego's builtins, except those that reach the network or read the environment | The `core::` functions, except `core::gethttprequest`. `core::getdatasource` runs in `choudoufu plan` and `apply` with `-policy-data-sources` |
 | Tests | `opa test` | `.policytest.hcl` files, run by `choudoufu policy-test` |
 | Used outside Terraform | Yes, for Kubernetes, CI and APIs | No |
 

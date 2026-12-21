@@ -120,6 +120,8 @@ $ echo $?
 
 Both flags can go on one command. A denial from either refuses the plan.
 
+A `.policy.hcl` policy can read a provider's data source with `core::getdatasource`. That reads from the cloud with the run's credentials, so it is off until you add `-policy-data-sources` beside `-policies`. Without the flag, a policy that calls the function cannot run. [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md) says which provider configuration a read uses.
+
 ## Apply with the checks
 
 `choudoufu apply` takes the same flags. The check runs before the approval prompt, so `-auto-approve` does not skip it.
