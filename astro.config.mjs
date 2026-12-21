@@ -2,6 +2,30 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
+// A block that shows a command under a `$ ` prompt, with its output below, copies
+// only the commands: each `$ ` line without the prompt, and no output. A block
+// with no prompt line copies as it is. Expressive Code's copy button reads the
+// text from its data-code attribute, with U+007F between lines.
+const copyCommandsOnly = {
+	name: 'copy-commands-only',
+	hooks: {
+		postprocessRenderedBlock: ({ codeBlock, renderData }) => {
+			const commands = codeBlock.code
+				.split('\n')
+				.filter((line) => line.startsWith('$ '))
+				.map((line) => line.slice(2));
+			if (commands.length === 0) return;
+			const visit = (node) => {
+				if (node.type === 'element' && node.tagName === 'button' && node.properties?.dataCode !== undefined) {
+					node.properties.dataCode = commands.join('\u007f');
+				}
+				node.children?.forEach(visit);
+			};
+			visit(renderData.blockAst);
+		},
+	},
+};
+
 // intentius.io itself, at the root of the domain. The tool sites (terragucci,
 // choudoufu, chant, ...) are served beside it under their own paths from
 // their own repositories.
@@ -38,6 +62,7 @@ export default defineConfig({
 			// public/favicon.svg is the brain mark, drawn by scripts/brand/mark.py;
 			// the PNG is the fallback for browsers without SVG favicons.
 			favicon: '/favicon.svg',
+			expressiveCode: { plugins: [copyCommandsOnly] },
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/intentius' }],
 			head: [
 				{ tag: 'link', attrs: { rel: 'icon', href: '/favicon-48.png', sizes: '48x48', type: 'image/png' } },
