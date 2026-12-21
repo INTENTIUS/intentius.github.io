@@ -1,25 +1,23 @@
 ---
 title: "Check inside plan and apply"
 description: "Run the checks inside plan and apply. A denied plan is not saved or applied."
+next: false
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 `choudoufu plan` and `choudoufu apply` run the same checks as they work. A denied plan is printed, then refused. Nothing is saved or applied.
 
-choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. From `tofu`, it uses the root as it stands. From `terraform`, its first `init` rewrites the lock file for OpenTofu's registry. To go back to `terraform`, run `terraform init` again.
+choudoufu is a fork of OpenTofu and reads the same `.tf` files and providers. This page plans and applies with it. If you used `terraform`, `choudoufu init` rewrites the lock file. `terraform init` switches back.
 
-The policy flags are experimental and say so on every run.
+This page works in `~/policy-tutorial`. It uses `policy/` from [the TypeScript page](/tutorials/policy/typescript/) and `all/` from [the Rego page](/tutorials/policy/rego-and-hcl/).
 
 ## Set up
 
-Work in the Rego page's directory, with its `all/` policies. Set `file_permission` back to `"0644"` in `main.tf`. Install chant there, and copy `policy/file-permission.ts` from the TypeScript page into a new `policy` directory.
-
-```bash
-npm install -D @intentius/chant @intentius/chant-lexicon-terraform esbuild
-```
-
-Then initialise the root with choudoufu. Pick the tab for the program you planned with on the Rego page.
+1. Go to the project with `cd ~/policy-tutorial`.
+2. In `main.tf`, set `local_file.key`'s `file_permission` back to `"0644"`.
+3. Check that `choudoufu version` prints a version. A new terminal needs the `PATH` line from [Install choudoufu](/tutorials/policy/rego-and-hcl/#install-choudoufu).
+4. Initialise the root with `choudoufu init`, in the tab for the program you planned with.
 
 <Tabs syncKey="binary">
 <TabItem label="Terraform">
@@ -27,14 +25,11 @@ Then initialise the root with choudoufu. Pick the tab for the program you planne
 ```text
 $ choudoufu init
 ...
-- Reusing previous version of hashicorp/local from the dependency lock file
-- Installing hashicorp/local v2.9.1...
-- Installed hashicorp/local v2.9.1 (signed, key ID 0C0AF313E5FD9F80)
-...
 │ Warning: Dependency lock file entries automatically updated
-...
+│ 
 │ OpenTofu automatically rewrote some entries in your dependency lock file:
 │   - registry.terraform.io/hashicorp/local => registry.opentofu.org/hashicorp/local
+│   - registry.terraform.io/hashicorp/random => registry.opentofu.org/hashicorp/random
 ...
 OpenTofu has been successfully initialized!
 ...
@@ -46,7 +41,7 @@ OpenTofu has been successfully initialized!
 ```text
 $ choudoufu init
 ...
-- Reusing previous version of hashicorp/local from the dependency lock file
+- Using previously-installed hashicorp/random v3.9.1
 - Using previously-installed hashicorp/local v2.9.1
 ...
 OpenTofu has been successfully initialized!
@@ -70,9 +65,6 @@ $ choudoufu plan -policies=all -out=p
 │ policy that cannot run refuses the plan too.
 ╵
 ...
-      + file_permission      = "0644"
-...
-╷
 │ Error: Policy check denied the plan
 │ 
 │ 2 denials:
@@ -85,28 +77,20 @@ $ echo $?
 1
 ```
 
+Every run with a policy flag prints the experimental warning. The blocks below cut it to `...`.
+
+The plan was printed and refused. No file was written at `-out`, and the older plan file at that path is gone.
+
 ```text
 $ ls p
 ls: p: No such file or directory
 ```
 
-The plan was printed and refused. No file was written at `-out`, and an older plan file at that path is removed.
-
-`-policy-command` runs a command that reads the plan's JSON on stdin and prints a verdict. `npx chant plan policy policy` is one.
+`-policy-command` runs a command that reads the plan's JSON on stdin and prints a verdict. `npx chant plan policy policy` is one. Its `inside-root` warning prints too.
 
 ```text
 $ choudoufu plan -policy-command='npx chant plan policy policy' -out=p
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ -policies and -policy-command are experimental: what they read and print
-│ may change in a later release. A plan a policy denies is refused, and a
-│ policy that cannot run refuses the plan too.
-╵
 ...
-      + file_permission      = "0644"
-...
-╷
 │ Error: Policy check denied the plan
 │ 
 │ 1 denial:
@@ -120,7 +104,7 @@ $ echo $?
 
 Both flags can go on one command. A denial from either refuses the plan.
 
-A `.policy.hcl` policy can read a provider's data source with `core::getdatasource`. That reads from the cloud with the run's credentials, so it is off until you add `-policy-data-sources` beside `-policies`. Without the flag, a policy that calls the function cannot run. [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md) says which provider configuration a read uses.
+A `.policy.hcl` policy that calls `core::getdatasource` needs `-policy-data-sources`, which reads from the cloud. See [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md).
 
 ## Apply with the checks
 
@@ -128,30 +112,11 @@ A `.policy.hcl` policy can read a provider's data source with `core::getdatasour
 
 ```text
 $ choudoufu apply -policies=all -auto-approve
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ -policies and -policy-command are experimental: what they read and print
-│ may change in a later release. A plan a policy denies is refused, and a
-│ policy that cannot run refuses the plan too.
-╵
 ...
-      + file_permission      = "0644"
-...
-╷
-│ Error: Policy check denied the plan
-│ 
-│ 2 denials:
-│   - deny (local_file.key): local_file must have file_permission "0600"
-│   - file_permission.policy.hcl: resource_policy "local_file" "file_permission" (local_file.key): local_file must have file_permission "0600"
-│ 
 │ Nothing was saved or applied.
 ╵
 $ echo $?
 1
-```
-
-```text
 $ ls key.txt
 ls: key.txt: No such file or directory
 ```
@@ -163,47 +128,73 @@ Set `file_permission = "0600"` and plan with both flags.
 ```text
 $ choudoufu plan -policies=all -policy-command='npx chant plan policy policy' -out=p
 ...
-      + content_base64sha256 = (known after apply)
-      + content_base64sha512 = (known after apply)
-      + content_md5          = (known after apply)
-      + content_sha1         = (known after apply)
-      + content_sha256       = (known after apply)
-      + content_sha512       = (known after apply)
-...
-      + file_permission      = "0600"
-...
-      + id                   = (known after apply)
+Plan: 3 to add, 0 to change, 0 to destroy.
 ...
 Saved the plan to: p
 ...
-To perform exactly these actions, run the following command to apply:
-    choudoufu apply "p"
-```
-
-```text
 $ choudoufu apply -policies=all -policy-command='npx chant plan policy policy' p
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ -policies and -policy-command are experimental: what they read and print
-│ may change in a later release. A plan a policy denies is refused, and a
-│ policy that cannot run refuses the plan too.
-╵
-local_file.key: Creating...
-local_file.key: Creation complete after 0s [id=126c5b9321159fe81c1490a825545f9763e00ee2]
-
-Apply complete! Resources: 1 added, 0 changed, 0 destroyed.
-```
-
-```text
-$ ls key.txt
+...
+Apply complete! Resources: 3 added, 0 changed, 0 destroyed.
+$ ls *.txt
 key.txt
+sharing-poodle.txt
 ```
 
-`apply` checks a saved plan only when the flags are given again, even for a plan made with them. Anyone with the credentials can apply without the check.
+`random_pet` picks the second file's name, so yours differs. `apply` checks a saved plan only if you pass the flags again.
 
-The apply wrote `key.txt` and a state file in this directory. Nothing left your machine.
+The apply wrote both files and a state file, `terraform.tfstate`, in this directory. Nothing left your machine.
 
 ## On every pull request
 
 terragucci runs Terraform and OpenTofu on pull requests. It runs these checks in a pipeline, on every root a pull request changes. [One policy check, three languages](https://intentius.io/terragucci/guides/policy-three-ways/) shows each.
+
+## What you have now
+
+- `~/policy-tutorial`, the root. Beside `main.tf` and its state it holds two saved plans and these directories.
+  - `policy/` holds the TypeScript policies and their test.
+  - `ready-made/` and `sets/` export chant's ready-made rules, and `waived/` holds the waiver.
+  - `rego/`, `hcl/`, `advisory/` and `all/` hold the Rego and `.policy.hcl` files and their tests.
+  - `aws/` is the AWS root, planned and never applied.
+- `~/choudoufu`, with the binary, and the `PATH` line in your shell's startup file.
+
+## Undo
+
+Destroy what the apply made.
+
+```text
+$ choudoufu destroy -auto-approve
+...
+Destroy complete! Resources: 3 destroyed.
+```
+
+Switch back to `terraform` with `terraform init`. It rewrites the lock file's entries for HashiCorp's registry. `terraform.tfstate` stays, empty after the destroy, and `terraform` reads it.
+
+```text
+$ terraform init
+...
+Terraform has made some changes to the provider dependency selections recorded
+in the .terraform.lock.hcl file. Review those changes and commit them to your
+version control system if they represent changes you intended to make.
+...
+Terraform has been successfully initialized!
+...
+```
+
+From `tofu`, nothing needs undoing. Removing everything means deleting `~/policy-tutorial`, `~/choudoufu` and the `PATH` line.
+
+`package-lock.json` keeps the chant versions you installed. `npm install -D @intentius/chant@latest @intentius/chant-lexicon-terraform@latest` upgrades them.
+
+## Choose a language
+
+- TypeScript, if you have no policy language yet. It needs only Node, a policy is a function you test with vitest, and behold shows the denials.
+- Rego, if you have Rego policies already, or use OPA outside Terraform.
+- `.policy.hcl`, if your policies are written for HashiCorp's Terraform policy.
+
+## References
+
+- [Plan policies](https://intentius.io/chant/guide/plan-policies/) and [`chant plan policy`](https://intentius.io/chant/cli/plan/#plan-policy), for TypeScript.
+- [Rule sets](https://intentius.io/chant/lexicons/terraform/rule-sets/), for every ready-made rule.
+- [Check a plan against your policies](https://intentius.io/behold/using/policy/), in behold.
+- [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md), for what choudoufu reads of Rego and `.policy.hcl`.
+- [Policy testing](https://www.openpolicyagent.org/docs/policy-testing), for `opa test`.
+- [`resource_policy`](https://developer.hashicorp.com/terraform/policy/reference/policy/resource-policy), for `.policy.hcl`.

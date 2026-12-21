@@ -1,15 +1,22 @@
 ---
 title: "Use Rego or .policy.hcl"
-description: "Check a plan from terraform or tofu with your Rego and .policy.hcl files."
+description: "Check a plan from terraform or tofu with your Rego and .policy.hcl files, and test both."
 ---
 
-import { Tabs, TabItem } from '@astrojs/starlight/components';
+choudoufu is a fork of OpenTofu with policy checks built in. This page uses two of its commands, and both change nothing.
 
-choudoufu is a fork of OpenTofu. This page uses two commands of it. `choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial. `choudoufu policy-test` tests `.policy.hcl` files against mock resources. Neither needs `init` or reads configuration, state or backend. Keep planning with `terraform` or `tofu`. It changes nothing in your root.
+- `choudoufu policy-check` reads a plan's JSON on stdin, runs your Rego and `.policy.hcl` files, and exits 1 on a denial.
+- `choudoufu policy-test` tests `.policy.hcl` files against mock resources.
 
-Rego is the policy language of Open Policy Agent (OPA).
+Both read only what you give them. Neither reads your configuration, state or backend, so both are safe beside a real root. Keep planning with `terraform` or `tofu`.
 
-`.policy.hcl` is HashiCorp's policy file format. choudoufu has its own evaluator for it. A construct the evaluator does not support fails the check and is named.
+Rego is the policy language of Open Policy Agent (OPA). `.policy.hcl` is the file format of Terraform policy, HashiCorp's policy framework for HCP Terraform. choudoufu runs both on your machine, with no HashiCorp account.
+
+## Start from the saved plans
+
+Work in `~/policy-tutorial`. This page checks `plan-0644.json`, which the [TypeScript page](/tutorials/policy/typescript/) saved, and `plan-0600.json`, which the [behold page](/tutorials/policy/behold/) saved.
+
+Skipped them? Write that page's first `main.tf`. Run `terraform init`, `terraform plan -out=p` and `terraform show -json p > plan-0644.json`, or the same with `tofu`. Set `file_permission = "0600"` and run the last two again, saving `plan-0600.json`.
 
 ## Rego or `.policy.hcl`
 
@@ -17,110 +24,67 @@ Both check the same plan and give the same verdict here. They differ in how a ru
 
 | | Rego | `.policy.hcl` |
 |---|---|---|
-| From | Open Policy Agent, Apache 2.0 | HashiCorp |
-| Needs | choudoufu and OPA 1.0 or later | choudoufu |
+| From | Open Policy Agent, Apache 2.0 | HashiCorp's Terraform policy |
+| Needs | choudoufu and OPA 1.x | choudoufu |
 | A rule sees | The whole plan document | One resource (`attrs`, `prior_attrs` and `meta`), one provider configuration or one module call |
 | Other resources | Read from the same document | `core::getresources` |
 | Deny or warn | The rule's name: `deny`, `violation` or `warn` | `enforcement_level`: `mandatory` and `mandatory_overridable` deny, `advisory` warns |
-| Functions | Rego's builtins, except those that reach the network or read the environment | The `core::` functions, except `core::gethttprequest`. `core::getdatasource` runs in `choudoufu plan` and `apply` with `-policy-data-sources` |
+| Functions | Rego's builtins, except those that reach the network or read the environment | The `core::` functions, except `core::gethttprequest` and, in `policy-check`, `core::getdatasource` |
 | Tests | `opa test` | `.policytest.hcl` files, run by `choudoufu policy-test` |
 | Used outside Terraform | Yes, for Kubernetes, CI and APIs | No |
 
 [Policy checks](https://github.com/INTENTIUS/choudoufu/blob/main/live/POLICY-CHECKS.md) lists what choudoufu reads of each.
 
-## Install
+## Install choudoufu
 
-Each release has one binary per platform on the [releases page](https://github.com/INTENTIUS/choudoufu/releases). This fetches it on macOS or Linux with the GitHub CLI. Without `gh`, download the `.tar.gz` for your platform from that page and unpack it.
+Install it in its own directory, `~/choudoufu`, outside the project. These commands fetch the latest release for your platform with `curl`, with no GitHub login, and check it against the release's `SHA256SUMS`.
 
 ```bash
+mkdir -p ~/choudoufu && cd ~/choudoufu
+v=$(curl -fsSLI -o /dev/null -w '%{url_effective}' https://github.com/INTENTIUS/choudoufu/releases/latest | sed 's|.*/||')
 os=$(uname -s | tr '[:upper:]' '[:lower:]')
 arch=$(uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
-gh release download -R INTENTIUS/choudoufu --pattern "*_${os}_${arch}.tar.gz"
-tar xzf choudoufu_*_"${os}"_"${arch}".tar.gz
+f="choudoufu_${v}_${os}_${arch}.tar.gz"
+curl -fsSLO "https://github.com/INTENTIUS/choudoufu/releases/download/$v/$f"
+curl -fsSLO "https://github.com/INTENTIUS/choudoufu/releases/download/$v/SHA256SUMS"
+grep " $f\$" SHA256SUMS | shasum -a 256 -c
+tar xzf "$f"
 ```
 
-Put `choudoufu` on your `PATH`. This does it for the current terminal.
+The check prints one line. Stop if it does not say `OK`. On Linux without `shasum`, use `sha256sum -c`.
 
-```bash
-export PATH="$PWD:$PATH"
+```text
+choudoufu_v0.42.0_darwin_arm64.tar.gz: OK
 ```
 
-Rego also needs OPA 1.0 or later on `PATH`. choudoufu never downloads it. `brew install opa` installs it on macOS. Other platforms have a binary on [OPA's releases page](https://github.com/open-policy-agent/opa/releases).
+Put `~/choudoufu` on `PATH` in this terminal and in new ones, then go back to the project. The second line is for zsh, the shell on macOS. For bash, write to `~/.bashrc`.
+
+```text
+$ export PATH="$HOME/choudoufu:$PATH"
+$ echo 'export PATH="$HOME/choudoufu:$PATH"' >> ~/.zshrc
+$ choudoufu version
+choudoufu v0.42.0 (based on OpenTofu v1.14.0-dev)
+on darwin_arm64
+$ cd ~/policy-tutorial
+```
+
+A binary downloaded with a browser on macOS is quarantined, and macOS stops it on first run. `xattr -d com.apple.quarantine ~/choudoufu/choudoufu` clears the flag.
+
+## Pin or upgrade choudoufu
+
+The policy commands are experimental, so what they read and print may change in a later release. To stay on one release, set `v=v0.42.0` in place of the `v=$(curl …)` line. To upgrade, run the install commands again. `choudoufu version` shows which release you have.
+
+## Install OPA
+
+The Rego policies need OPA's `opa` program on `PATH`. Any 1.x release works, and choudoufu never downloads it. On macOS, `brew install opa`. Elsewhere, take a binary from [OPA's download page](https://www.openpolicyagent.org/docs/latest/#1-download-opa).
 
 ```text
 $ opa version
-Version: 1.21.4
-...
-Go Version: go1.27.3
-...
-Rego Version: v1
+Version: 1.23.3
 ...
 ```
 
-## Make a plan
-
-In a new directory, write `main.tf` and plan it.
-
-```hcl
-# main.tf
-resource "local_file" "key" {
-  filename        = "${path.module}/key.txt"
-  content         = "not a secret"
-  file_permission = "0644"
-}
-```
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform init
-...
-Terraform has been successfully initialized!
-...
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu init
-...
-OpenTofu has been successfully initialized!
-...
-```
-
-</TabItem>
-</Tabs>
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform plan -out=p
-...
-      + file_permission      = "0644"
-...
-Saved the plan to: p
-...
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu plan -out=p
-...
-      + file_permission      = "0644"
-...
-Saved the plan to: p
-...
-```
-
-</TabItem>
-</Tabs>
-
-## Rego
+## Check the plan with Rego
 
 Write this in a new `rego` directory.
 
@@ -137,13 +101,12 @@ deny contains {"msg": msg, "resource": rc.address} if {
 }
 ```
 
-The input is the plan document. The syntax is Rego 1.0 in package `main`. A `deny` or `violation` rule denies the plan, with or without a suffix such as `deny_public`. A `warn` rule warns.
+The input is the plan document. choudoufu reads rules from `package main`. `deny contains X if { … }` adds `X` to the `deny` set when every line in the braces holds. `some rc in` takes each resource change in turn, and `:=` assigns.
 
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
+Rules named `deny` or `violation`, or with a suffix such as `deny_public`, deny. A `warn` rule warns. Each adds an object with `msg` and `resource`, as here, or a bare message. A bare message names no resource in the verdict.
 
 ```text
-$ terraform show -json p | choudoufu policy-check -policies=rego
+$ choudoufu policy-check -policies=rego < plan-0644.json
 ╷
 │ Warning: Policy checks are experimental
 │ 
@@ -160,68 +123,48 @@ $ echo $?
 1
 ```
 
-</TabItem>
-<TabItem label="OpenTofu">
+Every run prints the experimental warning on stderr. The blocks below cut it to `...`.
+
+`policy-check` exits 1 on a denial. `chant plan policy` exits 0 and leaves the verdict to its caller. With `-json`, stdout holds the verdict in chant's shape.
 
 ```text
-$ tofu show -json p | choudoufu policy-check -policies=rego
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check denied the plan
-│ 
-│ 1 denial:
-│   - deny (local_file.key): local_file must have file_permission "0600"
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
-`policy-check` exits 1 on a denial. `chant plan policy` exits 0 and leaves the verdict to its caller. `policy-check` is experimental and says so on every run. All messages go to stderr. With `-json`, stdout holds the same `{"denials":[...],"warnings":[...]}` document chant prints.
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=rego -json
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
+$ choudoufu policy-check -policies=rego -json < plan-0644.json
+...
 {"denials":[{"rule":"deny","resource":"local_file.key","message":"local_file must have file_permission \"0600\""}],"warnings":[]}
 $ echo $?
 1
 ```
 
-</TabItem>
-<TabItem label="OpenTofu">
+## Test the Rego policy
 
-```text
-$ tofu show -json p | choudoufu policy-check -policies=rego -json
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-{"denials":[{"rule":"deny","resource":"local_file.key","message":"local_file must have file_permission \"0600\""}],"warnings":[]}
-$ echo $?
-1
+`opa test` runs every rule whose name starts with `test_`. `with input as` gives the rule a plan of your own. choudoufu skips `*_test.rego` files, so the test can stay in `rego`.
+
+```rego
+# rego/file_permission_test.rego
+package main
+
+key(permission) := {"resource_changes": [{
+	"address": "local_file.key",
+	"type": "local_file",
+	"change": {"actions": ["create"], "after": {"file_permission": permission}},
+}]}
+
+test_denies_0644 if count(deny) == 1 with input as key("0644")
+
+test_passes_0600 if count(deny) == 0 with input as key("0600")
 ```
 
-</TabItem>
-</Tabs>
+```text
+$ opa test rego -v
+rego/file_permission_test.rego:10:
+data.main.test_denies_0644: PASS (1.179125ms)
+rego/file_permission_test.rego:12:
+data.main.test_passes_0600: PASS (1.290333ms)
+--------------------------------------------------------------------------------
+PASS: 2/2
+```
 
-## `.policy.hcl`
+## Check the plan with `.policy.hcl`
 
 The same rule as a `.policy.hcl` file goes in an `hcl` directory.
 
@@ -246,18 +189,11 @@ resource_policy "local_file" "file_permission" {
 }
 ```
 
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
+A file with `resource_policy` blocks starts with a `policy` block that lists the providers it covers. `resource_policy "local_file"` matches each `local_file`, and its `enforce` block fails when `condition` is false.
 
 ```text
-$ terraform show -json p | choudoufu policy-check -policies=hcl
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
+$ choudoufu policy-check -policies=hcl < plan-0644.json
+...
 │ Error: Policy check denied the plan
 │ 
 │ 1 denial:
@@ -267,33 +203,32 @@ $ echo $?
 1
 ```
 
-</TabItem>
-<TabItem label="OpenTofu">
+## Warn instead of deny
 
-```text
-$ tofu show -json p | choudoufu policy-check -policies=hcl
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check denied the plan
-│ 
-│ 1 denial:
-│   - file_permission.policy.hcl: resource_policy "local_file" "file_permission" (local_file.key): local_file must have file_permission "0600"
-╵
-$ echo $?
-1
+`enforcement_level` sets what a failed condition does. `mandatory`, the default, and `mandatory_overridable` deny. `advisory` warns. choudoufu has no override, so `mandatory_overridable` denies as `mandatory` does. HashiCorp's [`resource_policy` reference](https://developer.hashicorp.com/terraform/policy/reference/policy/resource-policy) has the rest.
+
+```bash
+mkdir advisory && cp hcl/file_permission.policy.hcl advisory/
 ```
 
-</TabItem>
-</Tabs>
+In `advisory/file_permission.policy.hcl`, add `enforcement_level = "advisory"` under `operations`.
+
+```text
+$ choudoufu policy-check -policies=advisory < plan-0644.json
+...
+│ Warning: Policy check warning
+│ 
+│ file_permission.policy.hcl: resource_policy "local_file" "file_permission"
+│ (local_file.key): local_file must have file_permission "0600"
+╵
+Policy check passed, with 1 warning.
+$ echo $?
+0
+```
 
 ## Test the `.policy.hcl` policy
 
-A `.policytest.hcl` file holds mock resources. Each `resource` block that a policy matches is a case. It passes when the policy passes it, or when the policy fails it and the block sets `expect_failure = true`. Write this beside the policy.
+A `.policytest.hcl` file holds mock resources. Each `resource` block is a test case. Mark the ones the policy should deny with `expect_failure = true`. Write this beside the policy.
 
 ```hcl
 # hcl/file_permission.policytest.hcl
@@ -315,9 +250,7 @@ resource "local_file" "readable" {
 }
 ```
 
-`attrs` holds the values the resource will have. A block with `attrs` alone is a create, so the policy's `operations = ["create"]` matches both.
-
-`choudoufu policy-test` runs every test file under `-policies` against the policies there. It reads no configuration or state, and plans nothing.
+`attrs` holds the values the resource will have. A block with `attrs` alone is a create, so `operations = ["create"]` matches both. `policy-check` ignores files that are not policies, so the test can stay in `hcl`.
 
 ```text
 $ choudoufu policy-test -policies=hcl
@@ -325,17 +258,10 @@ hcl/file_permission.policytest.hcl
   resource.local_file.owner_only: pass
   resource.local_file.readable: pass (failed as expected)
 2 passed, 0 failed.
-╷
-│ Warning: Policy tests are experimental
-│ 
-│ policy-test is experimental: what it reads and prints may change in a later
-│ release.
-╵
+...
 $ echo $?
 0
 ```
-
-The results go to stdout. The warning goes to stderr and prints on every run, as it does for `policy-check`. `policy-check` ignores files that are not policies, so the test can stay in `hcl`.
 
 Delete `expect_failure = true` and run again. The case now expects a pass, and the policy fails it.
 
@@ -346,276 +272,33 @@ hcl/file_permission.policytest.hcl
   resource.local_file.readable: fail: expected the policies to pass, and they failed:
       hcl/file_permission.policy.hcl: resource_policy "local_file" "file_permission": local_file must have file_permission "0600"
 1 passed, 1 failed.
-╷
-│ Warning: Policy tests are experimental
-│ 
-│ policy-test is experimental: what it reads and prints may change in a later
-│ release.
-╵
+...
 $ echo $?
 1
 ```
 
 A failed case exits 1, and so does a test file that cannot run. Put `expect_failure = true` back.
 
-## Both in one directory
+## Run both from one directory
 
 One directory can hold `*.rego` and `*.policy.hcl` files. Every policy in it runs.
 
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
 ```text
 $ mkdir all && cp rego/file_permission.rego hcl/file_permission.policy.hcl all/
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ mkdir all && cp rego/file_permission.rego hcl/file_permission.policy.hcl all/
-```
-
-</TabItem>
-</Tabs>
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=all -json
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
+$ choudoufu policy-check -policies=all -json < plan-0644.json
+...
 {"denials":[{"rule":"deny","resource":"local_file.key","message":"local_file must have file_permission \"0600\""},{"rule":"file_permission.policy.hcl: resource_policy \"local_file\" \"file_permission\"","resource":"local_file.key","message":"local_file must have file_permission \"0600\""}],"warnings":[]}
 $ echo $?
 1
 ```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=all -json
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-{"denials":[{"rule":"deny","resource":"local_file.key","message":"local_file must have file_permission \"0600\""},{"rule":"file_permission.policy.hcl: resource_policy \"local_file\" \"file_permission\"","resource":"local_file.key","message":"local_file must have file_permission \"0600\""}],"warnings":[]}
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
 
 ## When a policy cannot run
 
-A policy that cannot run fails the check as a denial does. It exits 1 and leaves stdout empty under `-json`. A directory with no policy files is refused. Make one with `mkdir empty`.
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
+A policy that cannot run fails the check as a denial does. It exits 1 and leaves stdout empty under `-json`. To see one, run the Rego check with a `PATH` that holds choudoufu but not `opa`.
 
 ```text
-$ terraform show -json p | choudoufu policy-check -policies=empty
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ the policy directory empty holds no policy files (*.rego, *.policy.hcl)
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=empty
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ the policy directory empty holds no policy files (*.rego, *.policy.hcl)
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
-A refused function fails the check and is named. This file calls `core::gethttprequest`, which choudoufu refuses because the check reaches no network.
-
-```hcl
-# unsupported/fetch.policy.hcl
-policy {
-  required_providers {
-    local = {
-      source  = "hashicorp/local"
-      version = ">= 2.0.0"
-    }
-  }
-}
-
-resource_policy "local_file" "fetch" {
-  enforce {
-    condition     = core::gethttprequest("https://example.com").status_code == 200
-    error_message = "The check could not reach example.com."
-  }
-}
-```
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=unsupported
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ policy.hcl: fetch.policy.hcl:12: function "core::gethttprequest" is refused
-│ by choudoufu's .policy.hcl evaluator: it makes an HTTP request, and
-│ choudoufu's policy check reaches no network (the Rego evaluator refuses
-│ http.send for the same reason)
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=unsupported
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ policy.hcl: fetch.policy.hcl:12: function "core::gethttprequest" is refused
-│ by choudoufu's .policy.hcl evaluator: it makes an HTTP request, and
-│ choudoufu's policy check reaches no network (the Rego evaluator refuses
-│ http.send for the same reason)
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
-A Rego builtin that fails stops the check with an error. `to_number` cannot read `"not a secret"` as a number.
-
-```rego
-# builtin/size.rego
-package main
-
-deny contains msg if {
-	some rc in input.resource_changes
-	rc.type == "local_file"
-	to_number(rc.change.after.content) > 1024
-	msg := sprintf("%s is larger than 1 KiB", [rc.address])
-}
-```
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=builtin
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ rego: opa eval failed:
-│ /private/tmp/policy-tutorial/pub/terraform/page2/builtin/size.rego:6:
-│ to_number: strconv.ParseFloat: parsing "not a secret": invalid syntax
-│ (eval_builtin_error)
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=builtin
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ rego: opa eval failed:
-│ /private/tmp/policy-tutorial/pub/tofu/page2/builtin/size.rego:6: to_number:
-│ strconv.ParseFloat: parsing "not a secret": invalid syntax
-│ (eval_builtin_error)
-│ 
-│ A policy that cannot run fails the check.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
-Without `opa` on `PATH`, the Rego policies cannot run. This run took it off `PATH`.
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=rego
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
+$ PATH="$HOME/choudoufu:/usr/bin:/bin" choudoufu policy-check -policies=rego < plan-0644.json
+...
 │ Error: Policy check failed
 │ 
 │ rego: the *.rego policies need the opa program, and it is not on PATH.
@@ -627,98 +310,22 @@ $ echo $?
 1
 ```
 
-</TabItem>
-<TabItem label="OpenTofu">
+Other causes fail the same way.
+
+- A directory with no policy files. For a directory named `empty`, the message reads `the policy directory empty holds no policy files (*.rego, *.policy.hcl)`.
+- A function choudoufu refuses, such as `core::gethttprequest`, since the check reaches no network. The message reads `function "core::gethttprequest" is refused`, then says why.
+- A Rego builtin that fails, such as `to_number` on `"not a secret"`. The message starts `rego: opa eval failed` and names the file and line.
+
+## Check the fixed plan
 
 ```text
-$ tofu show -json p | choudoufu policy-check -policies=rego
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-╷
-│ Error: Policy check failed
-│ 
-│ rego: the *.rego policies need the opa program, and it is not on PATH.
-│ Install OPA 1.0 or later
-│ (https://www.openpolicyagent.org/docs/latest/#1-download-opa) and put the
-│ opa program on PATH. choudoufu does not download it.
-╵
-$ echo $?
-1
-```
-
-</TabItem>
-</Tabs>
-
-## Fix the root
-
-Set `file_permission = "0600"`, plan again and check.
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform plan -out=p
+$ choudoufu policy-check -policies=all < plan-0600.json
 ...
-      + file_permission      = "0600"
-...
-Saved the plan to: p
-...
-```
-
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu plan -out=p
-...
-      + file_permission      = "0600"
-...
-Saved the plan to: p
-...
-```
-
-</TabItem>
-</Tabs>
-
-<Tabs syncKey="binary">
-<TabItem label="Terraform">
-
-```text
-$ terraform show -json p | choudoufu policy-check -policies=all
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
 Policy check passed.
 $ echo $?
 0
 ```
 
-</TabItem>
-<TabItem label="OpenTofu">
-
-```text
-$ tofu show -json p | choudoufu policy-check -policies=all
-╷
-│ Warning: Policy checks are experimental
-│ 
-│ policy-check is experimental: what it reads and prints may change in a
-│ later release.
-╵
-Policy check passed.
-$ echo $?
-0
-```
-
-</TabItem>
-</Tabs>
-
-Without `-json`, a passing check prints `Policy check passed.` on stdout. In CI the exit status is enough. A denial and a policy that cannot run both exit 1.
+A denial and a policy that cannot run both exit 1, so in CI the exit status is enough.
 
 Next, [check inside plan and apply](/tutorials/policy/plan-and-apply/).
