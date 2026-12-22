@@ -1,11 +1,13 @@
 ---
-title: "See a denial in behold"
-description: "Check a saved plan in behold and see the denied resource on the graph."
+title: "See your denial in behold"
+description: "Check your saved plan with your own policy in behold and see the denied resource on the graph, in the hosted page or on your machine."
 ---
 
 import { Tabs, TabItem } from '@astrojs/starlight/components';
 
-behold draws a Terraform project as a graph on a local web page. It reads the project and changes nothing. Its Policy tab runs the policies in `policy/` on a saved plan and rings each resource they deny.
+behold draws a Terraform project as a graph. It reads the project and changes nothing. Its Policy tab runs the policies in `policy/` on a saved plan and rings each resource they deny.
+
+This page uses the hosted page from [page 1](/tutorials/policy/browser/), so there is nothing to install. [The last section](#run-behold-on-your-machine) runs the same check with behold on your machine.
 
 Work in `~/policy-tutorial` from [the TypeScript page](/tutorials/policy/typescript/). This page needs its `main.tf`, `policy/` and `plan-0644.json`, the plan the policy denied.
 
@@ -22,27 +24,21 @@ terraform {
 }
 ```
 
-## Start behold
+## Open the folder
 
-`--yes` lets `npx` fetch behold without asking first.
+Open [the hosted page](https://behold.intentius.workers.dev), click **Open a folder**, and choose `~/policy-tutorial`. Your browser may call the pick an upload, but no file leaves the page.
 
-```text
-$ npx --yes @intentius/behold serve .
-behold → http://localhost:4600
-...
-```
-
-Open the address it prints, and leave behold running. Run the commands below in a second terminal, in `~/policy-tutorial`. The graph also shows the `aws` directory from the ready-made check.
+The graph has five cards from two roots. Three are your resources, and two are in the `aws` directory from the ready-made check.
 
 ## Check the plan
 
-Open the **Policy** tab. Next to **Saved plans**, click `plan-0644.json`.
+Open the **Policy** tab. **Policies** already holds `policy`, your directory. Next to **Saved plans**, click `plan-0644.json`.
 
-![behold's Policy tab shows the plan denied, and the local_file.key card is ringed on the graph.](../../../../assets/tutorials/policy/behold-denied.png)
+![behold's hosted page shows plan-0644.json denied, and the local_file.key card is ringed on the graph.](../../../../assets/tutorials/policy/browser-own-denied.png)
 
-The Policy tab shows the message the policy wrote. The `local_file.key` card has a ring and a "1 denial" tag. Click the card to read the finding beside its source. The saved plan says `0644`. `main.tf` says `0600` because you fixed it after saving.
+The Policy tab shows the message your policy wrote. The `local_file.key` card has a ring and a "1 denial" tag. The saved plan says `0644`. `main.tf` says `0600` because you fixed it after saving.
 
-The page's address now ends in `?check=plan-0644.json`. Anyone serving the same project can open that link and get the same check.
+Your policy ran in the tab, in a frame with no network. The page runs a policy that imports only chant's plan-policy modules, as yours do. It skips `*.test.ts` files.
 
 ## Fix it and watch
 
@@ -67,7 +63,56 @@ tofu show -json p > plan-0600.json
 </TabItem>
 </Tabs>
 
-behold lists the new file under **Saved plans**. Click `plan-0600.json`. The plan passes with one warning, from the `inside-root` policy. A warning gets a dashed ring.
+Chrome and Edge follow the folder. In Firefox or Safari, click **Pick again** and choose the folder again.
+
+Type `plan-0600.json` in **Plan** and click **Check**. The plan is allowed with one warning, from the `inside-root` policy. The `local_file.note` card gets a dashed ring.
+
+## Check with a ready-made rule
+
+The TypeScript page planned the `aws` directory and piped the plan to chant. Save that plan as JSON so the page can read it.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```bash
+terraform -chdir=aws show -json p > aws/plan.json
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```bash
+tofu -chdir=aws show -json p > aws/plan.json
+```
+
+</TabItem>
+</Tabs>
+
+Set **Plan** to `aws/plan.json` and **Policies** to `ready-made`, then click **Check**. `TF030` denies the open SSH port, and `TF036` warns on the volume. They are the two findings chant printed.
+
+Set **Policies** to `aws, azure, gcp, checkov` and check again. These are the four rule sets, by name, and the folder needs no file for them. `TF213` denies the port.
+
+## Audit the files
+
+Open the **Audit** tab. It checks the files, with no plan. The open SSH port and the unencrypted volume in `aws/main.tf` are reported from the source alone. The other warnings say the root has no remote backend and pins no versions.
+
+## Run behold on your machine
+
+`behold serve` draws the same graph and has the same Policy tab. Run it for what the hosted page leaves out, such as a policy that imports another package, or live state and drift.
+
+`--yes` lets `npx` fetch behold without asking first.
+
+```text
+$ npx --yes @intentius/behold serve .
+behold → http://localhost:4600
+...
+```
+
+Open the address it prints. Open the **Policy** tab and click `plan-0644.json`.
+
+![The same denial in behold serve.](../../../../assets/tutorials/policy/behold-denied.png)
+
+The page's address now ends in `?check=plan-0644.json`. Anyone serving the same project can open that link and get the same check. behold lists a plan you save while it runs.
 
 Stop behold with Ctrl-C in its terminal.
 
@@ -75,6 +120,6 @@ Stop behold with Ctrl-C in its terminal.
 
 behold runs TypeScript policies only, on a plan you saved. It does not run `plan`, and it needs no cloud account. Values the plan marks sensitive are replaced before a message is shown.
 
-A denial from a pipeline shows in the same tab. [Check a plan against your policies](https://intentius.io/behold/using/policy/) covers both.
+A denial from a pipeline shows in the Policy tab of `behold serve`. [Check a plan against your policies](https://intentius.io/behold/using/policy/) covers both, and [Open a folder in the browser](https://intentius.io/behold/using/folder-page/) says what the hosted page reads.
 
 Next, [use Rego or `.policy.hcl`](/tutorials/policy/rego-and-hcl/) on the same plans.
