@@ -1,0 +1,91 @@
+---
+title: "See a denial in your browser"
+description: "Open behold's hosted page, see a plan denied on a graph, then check a folder of your own. Nothing is installed."
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+A policy is a rule a plan must pass. This page shows a plan denied, and then checks a folder of your own. You need only a browser.
+
+It uses [behold's hosted page](https://behold.intentius.workers.dev). behold draws infrastructure code as a graph, and the hosted page does that in a browser tab on the files you give it. The reading and the checks run in your browser, and no file leaves your machine.
+
+## Open the example
+
+Open [the shop example, checked](https://behold.intentius.workers.dev/?demo=shop-terraform&check=1).
+
+The example is a shop on AWS, written in Terraform. It has two services with their queues, buckets and network. It comes with a saved plan, `plans/prod.json`, and the shop's own rules in `policy/`. The link checks the plan against the rules and opens the **Policy** tab.
+
+![behold's hosted page shows the shop's plan denied, with a ring on each of the three denied cards.](../../../../assets/tutorials/policy/browser-denied.png)
+
+The plan is denied three times, with one warning.
+
+| Rule | Resource | What the plan does |
+|---|---|---|
+| `TF210` | `aws_s3_bucket_public_access_block.uploads` | Leaves two of the bucket's public access blocks off |
+| `TF211` | `aws_s3_bucket.uploads` | Gives the bucket no policy, so it accepts plain HTTP |
+| `TF213` | `aws_security_group.edge` | Opens port 8080 to `0.0.0.0/0` |
+| `shop-queue-key`, a warning | `module.checkout.aws_sqs_queue.work` | Names no KMS key for the queue |
+
+Each denied card has a ring and a "1 denial" tag. A warning gets a dashed ring. Click a ringed card. **Inspect** opens with the resource's source and the finding.
+
+## See it repaired
+
+Click **See it repaired** in the bar at the top, or open [the repaired shop, checked](https://behold.intentius.workers.dev/?demo=shop-terraform-fixed&check=1).
+
+This is the same shop with the faults repaired and a plan of its own. The same rules give 0 denials and 0 warnings, and no card has a ring.
+
+## Ask what a denial reaches
+
+Open [the shop, asked what depends on a denied resource](https://behold.intentius.workers.dev/?demo=shop-terraform&ask=denied-dependents).
+
+The page loads the graph and the findings into a database in the tab, and runs a saved question. The answer has six rows. Each names a resource that depends on something denied, the denied resource, and the rule. `module.checkout` depends on the open bucket and on the open port.
+
+The first question downloads the database, about 25 MB. Close the answer to pick another question, or write your own in Cypher. Queries only read.
+
+## Check a folder of your own
+
+Open [the hosted page](https://behold.intentius.workers.dev), click **Open a folder**, and choose a folder of Terraform or OpenTofu code. Your browser may call the pick an upload. No file leaves the page, and the folder is opened read-only.
+
+The graph draws each directory that has a `terraform` or `provider` block.
+
+### Audit the files
+
+Open the **Audit** tab. It checks the files as they are, with no plan and no policy from you. Each finding has its rule, its file and what to do, and a finding on a drawn resource rings its card.
+
+### Check a plan
+
+The Policy tab checks a plan saved as JSON inside the folder. Save one in the root you plan.
+
+<Tabs syncKey="binary">
+<TabItem label="Terraform">
+
+```bash
+terraform plan -out=p
+terraform show -json p > plan.json
+```
+
+</TabItem>
+<TabItem label="OpenTofu">
+
+```bash
+tofu plan -out=p
+tofu show -json p > plan.json
+```
+
+</TabItem>
+</Tabs>
+
+Pick the folder again, or click **Pick again**. Chrome and Edge follow the folder and list the new file themselves.
+
+1. Open the **Policy** tab. The plan is listed next to **Saved plans**.
+2. Click it.
+3. Leave **Policies** as it is. With no `policy` directory in the folder, it holds `aws, azure, gcp, checkov`, the four ready-made rule sets.
+4. Click **Check**.
+
+A denial shows its rule, its resource and its message, and rings its card.
+
+## What the hosted page leaves out
+
+The page reads files and nothing else. It has no live state, no drift and no history, and it writes nothing. A policy of your own runs in it when it imports only chant's plan-policy modules. `npx @intentius/behold serve .` runs behold on your machine and does the rest. [Open a folder in the browser](https://intentius.io/behold/using/folder-page/) lists what each one reads.
+
+Next, [write a policy of your own in TypeScript](/tutorials/policy/typescript/).

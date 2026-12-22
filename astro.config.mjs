@@ -120,6 +120,7 @@ export default defineConfig({
 							label: 'Rego, HCL or TypeScript: pick your policy',
 							items: [
 								{ label: 'The series', link: '/tutorials/policy/' },
+								'tutorials/policy/browser',
 								'tutorials/policy/typescript',
 								'tutorials/policy/behold',
 								'tutorials/policy/rego-and-hcl',
