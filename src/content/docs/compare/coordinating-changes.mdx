@@ -11,7 +11,7 @@ import Op from '../../../components/StateOp.astro';
 import * as cdf from '../../../data/compare-choudoufu-state.mjs';
 import * as pl from '../../../data/compare-plunge-state.mjs';
 
-<p style={{ maxWidth: '42rem', fontSize: '1.2rem', lineHeight: 1.45, color: 'var(--sl-color-white)' }}>Coordinating applies comes down to ownership and boundaries, and the way you implement them shapes every operation below. Deciding who may act on a resource by its tags or labels is <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html">ABAC</a>, and your cloud already does it. It is complete when the tool making the changes reads those tags before it acts.</p>
+<p style={{ maxWidth: '42rem', fontSize: '1.2rem', lineHeight: 1.45, color: 'var(--sl-color-white)' }}>Coordinating applies comes down to ownership and boundaries, and the way you implement them shapes every operation below. Deciding who may act on a resource by its tags or labels is <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html">ABAC</a>, and your org already runs it. A tool that remembers its targets keeps a second copy of that ownership.</p>
 
 <Op op="protects" title="Two changes to one resource" intro="A backend lock keeps the state file consistent. A reviewed plan catches two people changing the same resource, in either model." />
 
