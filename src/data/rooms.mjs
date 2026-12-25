@@ -21,10 +21,10 @@ const FIRST_STEP = 'Tell me what you run today and what you want to change. I wi
 export const ROOMS = [
 	{
 		id: 'estate',
-		label: 'Help me carve up a large estate',
-		blurb: 'Hundreds of roots, or one state file shared by too many teams',
-		title: 'Carve up a large estate',
-		lede: 'A large estate gets choudoufu as its binary. Each resource gets its own lock and an owner tag, so splitting a team off becomes a tag rewrite and a permissions policy.',
+		label: 'Help me carve up an estate',
+		blurb: 'You already govern who may write tags',
+		title: 'Carve up an estate',
+		lede: 'A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource. Each resource gets its own lock and an owner tag, so splitting a team off becomes a tag rewrite and a permissions policy.',
 		does: [
 			'Same HCL, same providers, same plan. choudoufu is a build of OpenTofu.',
 			'Ownership moves out of the state file and onto each resource, where your IAM policies can read it.',

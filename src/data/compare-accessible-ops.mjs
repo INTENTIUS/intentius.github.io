@@ -28,7 +28,7 @@ export const ARENAS = [
 		rows: [
 			{ q: 'I. Honor the lower layer', note: "Build in the platform's own terms, readable before anything runs.", href: `${A}/honor-the-lower-layer/`,
 				chant: ['warn', 'folds to the native spec without running it; a file outside the subset runs', 'https://intentius.io/chant/cli/build/'],
-				cdf: ['warn', 'declarative HCL, as upstream; the plan reads the cloud, not a state file', N],
+				cdf: ['warn', 'declarative HCL, as upstream; the plan reads ownership from the cloud', N],
 				cdk: ['warn', 'synthesizes a CloudFormation template; lookups are cached and committed', 'https://docs.aws.amazon.com/cdk/v2/guide/context.html'],
 				pul: ['bad', 'runs the program; no native spec, only a preview', 'https://www.pulumi.com/docs/iac/concepts/update-plans/'],
 				tf: ['warn', 'declarative HCL; the real plan needs the cloud and state', N] },
@@ -68,7 +68,7 @@ export const ARENAS = [
 		rows: [
 			{ q: 'XI. The live system is the truth', note: 'Truth lives in the running system, never a separate store you host.', href: `${A}/truth-lives-live/`,
 				chant: ['warn', "no store of its own; on AWS the stack record is CloudFormation's", 'https://intentius.io/chant/'],
-				cdf: ['bad', 'ownership is a tag; generated values sit in a record store you host', 'https://intentius.io/choudoufu/how-it-works/cache/'],
+				cdf: ['bad', 'ownership is a tag; generated values sit in a record store you host', 'https://intentius.io/choudoufu/how-it-works/values/'],
 				cdk: ['warn', "no store of its own; the stack record is CloudFormation's", N],
 				pul: ['bad', 'keeps its own authoritative state', N],
 				tf: ['bad', 'the state file is the authority', N] },
