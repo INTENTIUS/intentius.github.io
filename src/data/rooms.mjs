@@ -24,7 +24,7 @@ export const ROOMS = [
 		label: 'Help me carve up an estate',
 		blurb: 'You already govern who may write tags',
 		title: 'Carve up an estate',
-		lede: 'A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, so that lock is not needed. Each resource carries an owner tag, so splitting a team off becomes a tag rewrite and a permissions policy.',
+		lede: 'Your IAM already decides by tag. This is ABAC. OpenTofu decides which resources it owns from its state file. A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, so that lock is not needed. Each resource carries an owner tag, so splitting a team off becomes a tag rewrite and a permissions policy.',
 		does: [
 			'Same HCL, same providers, same plan. choudoufu is a build of OpenTofu.',
 			'Ownership moves out of the state file and onto each resource, where your IAM policies can read it.',
