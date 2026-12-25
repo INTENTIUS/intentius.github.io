@@ -32,13 +32,13 @@ Declares an agent's sandbox, its secrets and its schedule as ordinary infrastruc
 
 ## choudoufu
 
-<OneLiner id="choudoufu" bare />, and the engine terragucci can run with `binary: choudoufu`. Your org already fences roles by tag. This is [ABAC](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html). OpenTofu remembers its targets in a state file, so ownership is kept twice. choudoufu finds each resource by its tags and reads them before every action. A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, as tags or labels on the three big clouds and Kubernetes, so that lock isn't needed. The backend still keeps one record per resource.
+<OneLiner id="choudoufu" bare />, and the engine terragucci can run with `binary: choudoufu`. Your org already fences roles by tag. This is [ABAC](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html). OpenTofu treats its own state file as the authority on ownership, so ownership is kept twice. choudoufu treats the tag as the authority, and reads it before every action. A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, as tags or labels on the three big clouds and Kubernetes, so that lock isn't needed. The backend still keeps one record per resource.
 
 [Docs](https://intentius.io/choudoufu/) · [Source](https://github.com/INTENTIUS/choudoufu) · [Compare](/compare/coordinating-changes/)
 
 ## plunge
 
-<OneLiner id="plunge" bare />, and the engine plywood can run with `engine: plunge`. This fork of Pulumi has a drop-in CLI that runs your programs as they are. plunge moves the record of ownership out of the checkpoint and onto each cloud object, as two ownership tags. Its backend keeps one record per resource in place of one state file per stack, so two runs that change different resources of one stack do not wait for each other. plunge reads the marker on the live object before it deletes it, and before it binds or imports an existing one.
+<OneLiner id="plunge" bare />, and the engine plywood can run with `engine: plunge`. This fork of Pulumi has a drop-in CLI that runs your programs as they are. plunge moves the record of ownership out of the checkpoint and onto each cloud object, as two ownership tags. Its backend keeps one record per resource in place of one state file per stack, so two runs that change different resources of one stack do not wait for each other. plunge treats the tags as the authority, and reads them on the live object before a delete, an update, a bind or an import.
 
 [Docs](https://intentius.io/plunge/) · [Source](https://github.com/INTENTIUS/plunge) · [Compare](/compare/coordinating-changes/)
 
