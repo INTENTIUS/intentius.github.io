@@ -203,7 +203,7 @@ export const ARENAS = [
 		id: 'ownership', title: 'Who owns what',
 		rows: [
 			{ q: 'Your cloud IAM decides who may change each resource',
-				pw: ['warn', 'AWS IAM and Azure Policy can read the plunge-stack tag; on Google Cloud the project is the fence', [`${PL}/aws/gate/`, `${PL}/azure/gate/`, `${PL}/gcp/gate/`]],
+				pw: ['warn', 'with plunge, AWS IAM and Azure Policy can read the plunge-stack tag; on Google Cloud the project is the fence', [`${PL}/aws/gate/`, `${PL}/azure/gate/`, `${PL}/gcp/gate/`]],
 				pc: ['bad', 'its own roles, on stacks', `${P}/administration/concepts/rbac/`],
 				sl: ['bad', 'its own spaces', `${S}/concepts/spaces`] },
 		],
