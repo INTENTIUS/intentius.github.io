@@ -215,7 +215,7 @@ export const ARENAS = [
 		id: 'ownership', title: 'Who owns what',
 		rows: [
 			{ q: 'Your cloud IAM decides who may change each resource',
-				tg: ['good', 'your cloud IAM, reading that tag', `${C}/how-it-works/identity/`],
+				tg: ['good', 'with choudoufu, AWS IAM can read the tofu-estate tag', `${C}/aws/gate/`],
 				hcp: ['bad', 'HCP teams and workspace permissions', `${H}/users-teams-organizations/permissions`],
 				sl: ['bad', '', `${S}/concepts/spaces`] },
 			{ q: 'One root reads another without the vendor',

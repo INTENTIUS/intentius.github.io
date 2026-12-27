@@ -1,7 +1,9 @@
 ---
 // A short preview of the terragucci, HCP Terraform and Spacelift comparison
-// for a page that should send readers there: four rows read from
+// for a page that should send readers there: five rows read from
 // data/arenas.mjs, so the preview never disagrees with the page it links.
+// The order is deliberate: ownership by tag and ABAC lead, and the lock row
+// follows.
 import { VENDORS, PLANS, GATED, ARENAS } from '../data/arenas.mjs';
 
 const row = (arena, q) => ARENAS.find((a) => a.id === arena).rows.find((r) => r.q === q);
@@ -14,7 +16,10 @@ const need = (v) => {
 	}
 	return PLANS[v][max] + (none ? `, still missing ${none} features` : '');
 };
+const owned = row('choudoufu', 'Ownership recorded on the resource itself');
 const rows = [
+	{ q: 'Ownership on the resource itself', cells: { ...owned, tg: ['good', `with choudoufu, ${owned.tg[1]}`] } },
+	{ q: 'Your ABAC decides who may change it', cells: row('ownership', 'Your cloud IAM decides who may change each resource') },
 	{ q: 'The plan you need for all of it', cells: Object.fromEntries(VENDORS.map((v) => [v.id, ['', need(v.id)]])) },
 	{ q: 'How you pay', cells: row('basics', 'No license or usage fees') },
 	{ q: 'Your pipeline, if you leave', cells: row('leaving', 'Your pipeline leaves with you') },

@@ -5,11 +5,11 @@ head:
   - tag: meta
     attrs:
       name: description
-      content: "Intentius against HCP Terraform and Pulumi Cloud, with Spacelift, compared on plans, cost, data, leaving, AI, concurrency and one graph across engines. Every cell links its source."
+      content: "Intentius against HCP Terraform and Pulumi Cloud, with Spacelift, compared on ownership by tag, ABAC, plans, cost, data, leaving, AI, concurrency and one graph across engines. Every cell links its source."
   - tag: meta
     attrs:
       property: og:description
-      content: "Intentius against HCP Terraform and Pulumi Cloud, with Spacelift, compared on plans, cost, data, leaving, AI, concurrency and one graph across engines. Every cell links its source."
+      content: "Intentius against HCP Terraform and Pulumi Cloud, with Spacelift, compared on ownership by tag, ABAC, plans, cost, data, leaving, AI, concurrency and one graph across engines. Every cell links its source."
   - tag: meta
     attrs:
       property: og:image
@@ -55,6 +55,6 @@ plywood and plunge against Pulumi Cloud, and against Spacelift where it runs Pul
 - terragucci plans and applies Terraform, OpenTofu and Terragrunt from pull requests, as jobs in your own CI.
 - choudoufu is a build of OpenTofu that records each resource's owner on the resource itself.
 - plywood runs Pulumi previews and updates from pull requests, as jobs in your own CI.
-- plunge is a fork of Pulumi that keeps one record per resource, so two updates to one stack need not wait for each other.
+- plunge is a fork of Pulumi that writes each resource's owner in tags on the resource, so two updates to one stack need not wait for each other.
 - behold draws the whole estate as one picture coloured by drift.
 - chant writes infrastructure as typed code and checks it before anything runs.

@@ -73,6 +73,18 @@ const LINKS = {
 const LOCKS = { choudoufu: '#ar-concurrency', plunge: '#ar-pulumi-concurrency', Terraform: '#ar-concurrency', Pulumi: '#ar-pulumi-concurrency' };
 const TIERS = { terragucci: '#ar-gating', plywood: '#ar-pulumi-gating', Terraform: '#ar-gating', Pulumi: '#ar-pulumi-gating' };
 
+const OWNS = { Terraform: '#ar-ownership', Pulumi: '#ar-pulumi-ownership' };
+
+const OWNED = 'Ownership recorded on the resource itself';
+const IAM = 'Your cloud IAM decides who may change each resource';
+// An engine arena's ownership row, for a column headed by the CI product:
+// our cell names the engine that writes the tags.
+const owned = (data, engine, v) => {
+	const r = row(data, engine, OWNED);
+	const [mark, text, src] = r[v];
+	return { ...r, [v]: [mark, `with ${engine}, ${text}`, src] };
+};
+
 const GRAPH = 'Terraform and Pulumi on three clouds, in one graph';
 const RUNS = 'Runs without calling the vendor';
 const STATE = 'State stays in your own backend';
@@ -89,6 +101,16 @@ export const LEAD = {
 		{
 			id: 'story', title: "What's free here, against each vendor's top tier",
 			rows: [
+				{ q: OWNED, links: OWNS, def: 'Each taggable resource names its owner in tags on the resource.',
+					in: { parts: [named('Terraform', owned(tf, 'choudoufu', 'tg').tg), named('Pulumi', owned(pu, 'plunge', 'pw').pw)] },
+					hcp: cell(tf, 'choudoufu', OWNED, 'hcp'),
+					pc: cell(pu, 'plunge', OWNED, 'pc'),
+					sl: cell(tf, 'choudoufu', OWNED, 'sl') },
+				{ q: IAM, links: OWNS, def: "ABAC: access granted or denied by attributes, most often tags. Your cloud's policy engine enforces it.",
+					in: { parts: [named('Terraform', cell(tf, 'ownership', IAM, 'tg')), named('Pulumi', cell(pu, 'ownership', IAM, 'pw'))] },
+					hcp: cell(tf, 'ownership', IAM, 'hcp'),
+					pc: cell(pu, 'ownership', IAM, 'pc'),
+					sl: { parts: [named('Terraform', cell(tf, 'ownership', IAM, 'sl')), named('Pulumi', cell(pu, 'ownership', IAM, 'sl'))] } },
 				{ q: 'Resource-level concurrency', def: 'Two changes to one stack or root, on different resources, apply at the same time.',
 					in: { parts: [
 						['Terraform', 'good', 'with choudoufu, both apply at once', 'https://intentius.io/choudoufu/'],
@@ -143,15 +165,21 @@ export const LEAD = {
 	],
 };
 
-// Each engine's section opens on concurrency and its engine arena (choudoufu
-// or plunge), ahead of the tier picker: resource-level concurrency and no
-// stack lock lead the comparison.
-const FIRST = new Set(['concurrency', 'choudoufu', 'plunge']);
-const lead = (arenas) => arenas.filter((a) => a.id !== 'behold').map((a) => (FIRST.has(a.id) ? { ...a, first: true } : a));
+// The order here is deliberate: ownership by tag and the organisation's ABAC
+// lead the comparison, and concurrency and locks follow as consequences.
+// LEAD opens on those two rows, then the lock rows. Each engine's section
+// opens on "Who owns what", ahead of the tier picker, with the engine arena's
+// ownership row moved to the top of it; "Two changes at once" and the engine
+// arena (choudoufu or plunge) keep their places lower down.
+const lead = (data, engine, v) => data.ARENAS.filter((a) => a.id !== 'behold').map((a) => {
+	if (a.id === 'ownership') return { ...a, first: true, rows: [owned(data, engine, v), ...a.rows] };
+	if (a.id === engine) return { ...a, rows: a.rows.filter((r) => r.q !== OWNED) };
+	return a;
+});
 
-export const TERRAFORM = { ...tf, LEVEL: 3, TRY: undefined, TRADEMARKS: undefined, ARENAS: lead(tf.ARENAS) };
+export const TERRAFORM = { ...tf, LEVEL: 3, TRY: undefined, TRADEMARKS: undefined, ARENAS: lead(tf, 'choudoufu', 'tg') };
 
-export const PULUMI = { ...pu, PREFIX: 'pulumi-', LEVEL: 3, TRY: undefined, TRADEMARKS: undefined, ARENAS: lead(pu.ARENAS) };
+export const PULUMI = { ...pu, PREFIX: 'pulumi-', LEVEL: 3, TRY: undefined, TRADEMARKS: undefined, ARENAS: lead(pu, 'plunge', 'pw') };
 
 // behold's arena once, over both engines, split in two: CONTROL second on
 // the page and BEHOLD after the Pulumi section. Three questions are asked by both

@@ -24,10 +24,10 @@ export const ROOMS = [
 		label: 'Help me carve up an estate',
 		blurb: 'You already govern who may write tags',
 		title: 'Carve up an estate',
-		lede: 'Your org already fences roles by tag. This is ABAC. OpenTofu treats its own state file as the authority on ownership, so ownership is kept twice. A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, so that lock is not needed. Each resource carries an owner tag, so splitting a team off becomes a tag rewrite and a permissions policy.',
+		lede: "Terraform and OpenTofu decide what they own from state, not from tags, so the tool's idea of ownership and your ABAC policy are two separate records that can disagree. choudoufu writes its own owner tag on each taggable resource and selects what it acts on by tag. On AWS your IAM policy can condition on that tag, so splitting a team off becomes a tag rewrite and a permissions policy.",
 		does: [
 			'Same HCL, same providers, same plan. choudoufu is a build of OpenTofu.',
-			'Ownership moves out of the state file and onto each resource, where your IAM policies can read it.',
+			'Ownership moves onto each taggable resource, as tags your AWS IAM policies can condition on.',
 			'Runs on the three big clouds and Kubernetes. A read-only check reports anything it would refuse before you commit.',
 		],
 		check: [

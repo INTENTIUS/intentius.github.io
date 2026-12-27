@@ -3,7 +3,7 @@ title: "Coordinating changes"
 lead: false
 wide: true
 tableOfContents: false
-description: "How resources are grouped and locked decides the operations a team lives with. A backend per boundary against one backend with boundaries by label, compared operation by operation."
+description: "Ownership kept in state, or in tags your org's ABAC policy can read. A backend per boundary against one backend with boundaries by label, compared operation by operation."
 ---
 
 import Arenas from '../../../components/Arenas.astro';
@@ -11,7 +11,7 @@ import Op from '../../../components/StateOp.astro';
 import * as cdf from '../../../data/compare-choudoufu-state.mjs';
 import * as pl from '../../../data/compare-plunge-state.mjs';
 
-<p style={{ maxWidth: '42rem', fontSize: '1.2rem', lineHeight: 1.45, color: 'var(--sl-color-white)' }}>Coordinating applies comes down to ownership and boundaries, and the way you implement them shapes every operation below. Deciding who may act on a resource by its tags or labels is <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html">ABAC</a>, and your org already runs it. A tool that treats its own state as the authority keeps a second copy of that ownership.</p>
+<p style={{ maxWidth: '42rem', fontSize: '1.2rem', lineHeight: 1.45, color: 'var(--sl-color-white)' }}>Coordinating applies comes down to ownership and boundaries, and the way you implement them shapes every operation below. Deciding who may act on a resource by its tags or labels is <a href="https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html">ABAC</a>. Terraform and Pulumi decide what they own from state, not from tags, so the tool's idea of ownership and your ABAC policy are two separate records that can disagree. choudoufu and plunge write their own ownership tags on each taggable resource, and on AWS your IAM policy can condition on them.</p>
 
 <Op op="protects" title="Two changes to one resource" intro="A backend lock keeps the state file consistent. A reviewed plan catches two people changing the same resource, in either model." />
 

@@ -32,13 +32,13 @@ Declares an agent's sandbox, its secrets and its schedule as ordinary infrastruc
 
 ## choudoufu
 
-<OneLiner id="choudoufu" bare />, and the engine terragucci can run with `binary: choudoufu`. Your org already fences roles by tag. This is [ABAC](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html). OpenTofu treats its own state file as the authority on ownership, so ownership is kept twice. With choudoufu the tag is the authority, read before every action. A state file holds the record of ownership, and the state lock protects that record. choudoufu moves the record onto the resource, as tags or labels on the three big clouds and Kubernetes, so that lock isn't needed. The backend still keeps one record per resource.
+<OneLiner id="choudoufu" bare />, and the engine terragucci can run with `binary: choudoufu`. Terraform and OpenTofu decide what they own from state. The tool's idea of ownership and your [ABAC](https://docs.aws.amazon.com/IAM/latest/UserGuide/introduction_attribute-based-access-control.html) policy are then two separate records that can disagree. choudoufu writes its own `tofu-estate` and `tofu-address` tags on each taggable resource and selects what it acts on by tag. On AWS your IAM policy can condition on `tofu-estate`, so the tool and your ABAC policy read the same record. On Google Cloud the boundary is a project per estate. Azure uses resource groups and Azure Policy, and Kubernetes uses an admission policy on the estate label. The backend keeps one record per resource.
 
 [Docs](https://intentius.io/choudoufu/) · [Source](https://github.com/INTENTIUS/choudoufu) · [Compare](/compare/coordinating-changes/)
 
 ## plunge
 
-<OneLiner id="plunge" bare />, and the engine plywood can run with `engine: plunge`. This fork of Pulumi has a drop-in CLI that runs your programs as they are. plunge moves the record of ownership out of the checkpoint and onto each cloud object, as two ownership tags. Its backend keeps one record per resource in place of one state file per stack, so two runs that change different resources of one stack do not wait for each other. plunge treats the tags as the authority. It reads them on the live object before an update or a delete, and before it binds or imports one.
+<OneLiner id="plunge" bare />, and the engine plywood can run with `engine: plunge`. This fork of Pulumi has a drop-in CLI that runs your programs as they are. Stock Pulumi keeps ownership in its state. plunge writes the owning stack onto each taggable resource, in its own `plunge-stack` and `plunge-urn` tags. It checks them on the live object before a delete, a bind or an import. An AWS IAM condition on `plunge-stack` brings your ABAC policy to the same tag. Two runs that change different resources of one stack can go together.
 
 [Docs](https://intentius.io/plunge/) · [Source](https://github.com/INTENTIUS/plunge) · [Compare](/compare/coordinating-changes/)
 
