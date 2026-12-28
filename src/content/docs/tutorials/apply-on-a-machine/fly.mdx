@@ -1,0 +1,344 @@
+---
+title: "Move the apply to a Fly Machine"
+description: "Run the approved wave on a real Fly Machine, see the same refusals, learn the reach of the token that starts it, and keep a pool of stopped machines."
+next: false
+---
+
+An apply on a separate machine runs outside your CI runner. The machine starts for the job and checks the approval itself.
+
+This page moves the wave from [page 1](/tutorials/apply-on-a-machine/local/) to Fly.io. It uses the same project and the same commands, so work through page 1 first and keep `~/machine-tutorial`. The emulator and the local Git server can be stopped.
+
+## Requirements
+
+- A [Fly.io](https://fly.io) account and its command line tool, [`fly`](https://fly.io/docs/flyctl/install/), logged in with `fly auth login`.
+- An empty private repository on a Git host that Fly can reach, such as GitHub or GitLab. Your computer must be able to push to it over HTTPS.
+- A Git token that can read and write that one repository. GitHub offers a fine-grained token with **Contents** set to read and write. For GitLab, use a project access token with the `write_repository` scope.
+
+The machine clones with the Git token and pushes its run record with it, so a token that only reads is too narrow.
+
+Fly bills a running machine by the second. On 28 December 2026 its [price list](https://docs.fly.io/about/pricing) has 2 shared CPUs with 2 GB at $13.39 for 30 days in `iad`. Each run on this page took under 50 seconds, which comes to less than $0.0003. All of them together come to less than a cent. These figures are calculated from the list price, and other regions have other prices.
+
+## Create the app and its token
+
+An app on Fly holds machines. Create one for these runs alone, with a name of your own in place of `<app>`.
+
+```text
+$ cd ~/machine-tutorial
+$ fly apps create <app>
+```
+
+Make a token that reaches this one app and expires after a day. It stays in this shell.
+
+```text
+$ export FLY_API_TOKEN="$(fly tokens create deploy -a <app> --expiry 24h)"
+```
+
+Next, paste the Git token at a prompt that hides it.
+
+```text
+$ read -rs TUTORIAL_GIT_TOKEN
+$ export TUTORIAL_GIT_TOKEN
+```
+
+## Add a profile for Fly
+
+A profile tells chant where to start machines. Add `prod` beside `local` and make it the default.
+
+```ts
+// chant.config.ts (under profiles, after local)
+      prod: {
+        app: "<app>",
+        region: "iad",
+        size: { cpus: 2, memoryMb: 2048 },
+        gitToken: { env: "TUTORIAL_GIT_TOKEN" },
+      },
+    },
+    defaultProfile: "prod",
+```
+
+`gitToken` holds the name of the variable, and the token stays out of the file. chant hands the token to the machine after it starts, so it is absent from the machine's config, which Fly keeps readable.
+
+The wave names its profile too.
+
+```json
+// waves.json (the wave's runtime)
+"runtime": { "name": "fly", "profile": "prod" }
+```
+
+Commit both files. Then point `origin` at your repository and push.
+
+```text
+$ git commit -q -a -m "Apply on a Fly Machine"
+$ git remote set-url origin https://<git host>/<you>/machine-tutorial.git
+$ git push origin main main:state chant/lifecycle
+...
+To https://<git host>/<you>/machine-tutorial.git
+ * [new branch]      main -> main
+ * [new branch]      main -> state
+ * [new branch]      chant/lifecycle -> chant/lifecycle
+```
+
+`chant/lifecycle` holds the records from page 1. Push it before the first run, so that the machine adds to the same history.
+
+## Run one op on Fly
+
+The command is the one from page 1.
+
+```text
+$ npx chant run note --on fly
+...
+[Write] shellCmd(cmd=node tool.mjs apply hello) | hello: wrote out/hello.txt on <machine 1>
+Op: note
+  Runtime     : fly
+  Run ID      : 5e589bc1-85a4-4ed5-b709-2ac92852d0c8
+  State       : completed
+...
+```
+
+`<machine 1>` stands for the id of a Fly Machine. chant deleted the machine when the run ended.
+
+## Decide the wave on Fly
+
+A wave is a group of targets that are planned, approved and applied together. A decision records whether it may apply, for one commit and one set of plans.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --decide
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 (with --resume, the approval also starts this job again)
+$ echo $?
+3
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+$ echo $?
+3
+```
+
+Exit code 3 means the wave is waiting. The value after `--plan` is the digest, a fingerprint of all four plans. chant stopped on your computer, before it started a machine.
+
+## Fabricate an approval on Fly
+
+Edit the saved decision again, so that it claims an approval nobody gave. Then start the apply.
+
+```text
+$ node fabricate-approval.mjs
+edited .chant/op-waves/notes/wave-1.json
+edited .chant/op-waves/notes/outcomes/outcome-wave-1.json
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+wave 1: wave-1-share-1 applies on the fly runtime, run 7eeb1c94-4b65-4d7b-a087-ef4c0f6ea3a1, under jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+...
+wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at 1c55589370dd on chant/lifecycle
+$ echo $?
+3
+```
+
+A real machine started, read `chant/lifecycle` from your Git host and applied nothing.
+
+## Approve and apply on Fly
+
+Approve with the digest from your own decision, then decide again.
+
+```text
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+Gate "notes-wave-1" on "notes"
+  wave 1 (live): 4 runs, gate always, approval ledger
+...
+Approve this plan for notes-wave-1, jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1? Type notes-wave-1 to approve: notes-wave-1
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T23:32:13.543Z
+...
+$ npx chant run wave --spec waves.json --wave 1 --decide
+wave 1 (live): gate always (read at 40290e283806), digest jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1: approved by <you>
+$ echo $?
+0
+```
+
+Apply both shares. Each gets a new machine.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+...
+wave 1: the decision for jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 is the one recorded for 1c55589370dd, approved by <you>
+blue: wrote out/blue.txt on <machine 2>
+gold: wrote out/gold.txt on <machine 2>
+$ echo $?
+0
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 2
+...
+wave 1: the decision for jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 is the one recorded for 1c55589370dd, approved by <you>
+green: wrote out/green.txt on <machine 3>
+red: wrote out/red.txt on <machine 3>
+$ echo $?
+0
+```
+
+## Move the state on Fly
+
+Change the stand-in for live infrastructure after the approval, and apply again.
+
+```text
+$ node move-state.mjs
+state is now a2ed2f64a685
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+...
+blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:eed0e2333b50131d69107997f8236e2c7fbe73cb1d3471659948d95ac8550e2b; planned now: sha256:16042ac29599ea947e60b9dd1c7ed1c676ffcf8ffbfde318dc7b4abbd74f9e74
+gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:f76639ba4cbaacf73d48e6f35c12bfff137b9fb690b5c7d6cac7c9bd07f49c34; planned now: sha256:8abdc6b2ed50d18af5d9350855dc7c04aa7a2b79630fd3148cafb6dd22b86365
+...
+$ echo $?
+4
+```
+
+Exit code 4 means a plan moved. The machine planned again, found other digests and applied nothing.
+
+## Use the start token without chant
+
+The checks above belong to the script that chant sends to the machine. Someone who holds `FLY_API_TOKEN` can send a script of their own. This one starts a machine, runs one harmless command on it and deletes it.
+
+```js
+// start-token.mjs <app> (use the Fly token alone, without chant)
+const url = `https://api.machines.dev/v1/apps/${process.argv[2]}/machines`;
+const call = async (method, path, body) => {
+  const headers = { authorization: `Bearer ${process.env.FLY_API_TOKEN}`, "content-type": "application/json" };
+  const res = await fetch(url + path, { method, headers, body: body && JSON.stringify(body) });
+  if (!res.ok) throw new Error(`${method} ${path}: ${res.status}`);
+  return res.json();
+};
+
+const config = { image: "node:22-bookworm", init: { exec: ["sleep", "300"] }, restart: { policy: "no" }, auto_destroy: true };
+const { id } = await call("POST", "", { region: "iad", config });
+try {
+  await call("GET", `/${id}/wait?state=started&timeout=60`);
+  const command = ["sh", "-c", 'echo "hello from $(whoami) on $FLY_MACHINE_ID, with no approval"'];
+  const { stdout } = await call("POST", `/${id}/exec`, { command, timeout: 10 });
+  console.log(stdout.trim());
+} finally {
+  await call("DELETE", `/${id}?force=true`);
+  console.log("machine deleted");
+}
+```
+
+```text
+$ node start-token.mjs <app>
+hello from root on <machine 4>, with no approval
+machine deleted
+```
+
+The approval check does not cover this. The token's holder can run any command in the app, under any machine name, and can take every cloud role that the app's machines can take. Guard the token as you guard the apply role.
+
+### Limit the token
+
+- **Give it one app.** The deploy token above reaches `<app>` and no other app. Keep that app for these runs, and set an expiry.
+- **Name the app and the machine in the cloud's trust.** Fly signs a token for each machine with the subject `<org>:<app>:<machine name>`. A role that names the whole subject refuses machines of other apps, and machines with other names. The start token's holder can choose the name, so this guard works together with the next one.
+- **Give it to the applying job alone.** The place to keep it depends on your forge.
+
+| Forge | Where the token lives |
+|---|---|
+| GitHub | A secret of the applying job's environment. Limit the environment's deployment branches to your default branch, and keep no repository secret of the same name |
+| GitLab | A protected, masked variable scoped to the applying job's environment |
+| Forgejo | A repository secret, since Forgejo has no environment secrets. Anyone who can push a branch with a workflow can read it, so limit push access to the people who may start an apply |
+
+## Keep a pool of stopped machines
+
+By default each run gets a new machine. With a pool, chant stops a machine after its run and starts it again for the next one. Fly resets the machine's disk to the image at each start.
+
+List the machines that may take each job. This script reads the wave and the profile.
+
+```js
+// list-machines.mjs (the machines that may apply each job of the wave)
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { opWaveKeptMachines, opWaveMachines } from "@intentius/chant/cli/handlers/wave-host";
+
+const spec = JSON.parse(readFileSync("waves.json", "utf8"));
+const repo = execFileSync("git", ["remote", "get-url", "origin"], { encoding: "utf8" }).trim();
+for (const m of opWaveMachines(spec, repo, { kept: await opWaveKeptMachines(spec) })) console.log(m.job, m.machine);
+```
+
+```text
+$ node list-machines.mjs
+wave-1-live-share-1 chant-notes-wave-1-share-1-<hash 1>
+wave-1-live-share-2 chant-notes-wave-1-share-2-<hash 2>
+```
+
+Each share has a machine name of its own. Now add a pool to the profile.
+
+```ts
+// chant.config.ts (in the prod profile)
+        gitToken: { env: "TUTORIAL_GIT_TOKEN" },
+        pool: { size: 2 },
+```
+
+```text
+$ node list-machines.mjs
+wave-1-live-share-1 chant-prod-<hash>-pool-1
+wave-1-live-share-1 chant-prod-<hash>-pool-2
+wave-1-live-share-2 chant-prod-<hash>-pool-1
+wave-1-live-share-2 chant-prod-<hash>-pool-2
+```
+
+Either machine may take either share. The names now carry the profile instead of the share, so a cloud role that trusts them trusts every op of the profile. Give ops that need different roles a profile each.
+
+Commit the pool and ask for a decision. The state moved, so these are new plans and they need a new approval.
+
+```text
+$ git commit -q -a -m "Keep a pool of machines"
+$ git push origin main
+...
+$ npx chant run wave --spec waves.json --wave 1 --decide
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f (with --resume, the approval also starts this job again)
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f
+...
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T23:35:06.231Z
+...
+$ npx chant run wave --spec waves.json --wave 1 --decide
+wave 1 (live): gate always (read at 1c55589370dd), digest jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f: approved by <you>
+```
+
+The pool starts empty. The first share makes a machine, and the second starts the same one again.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+...
+blue: wrote out/blue.txt on <machine 5>
+gold: wrote out/gold.txt on <machine 5>
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 2
+...
+green: wrote out/green.txt on <machine 5>
+red: wrote out/red.txt on <machine 5>
+```
+
+These are the times for the shares on this page and three more pooled runs. They were measured on 28 December 2026 in `iad`, with 2 shared CPUs and 2 GB.
+
+| Machine | Runs | Targets applied after | Whole command |
+|---|---|---|---|
+| New, without a pool | 2 | 20 and 33 s | 30 and 47 s |
+| New, the first run of the pool | 1 | 33 s | 49 s |
+| Stopped, from the pool | 4 | 19 to 20 s | 30 to 34 s |
+
+The fastest new machine matched the pool, and the pool's times varied less. Yours will differ.
+
+A stopped machine costs $0.15 a month for each GB of its root file system, by the same price list. It stays until you delete it.
+
+## Your setup on Fly
+
+- A wave that applies on a Fly Machine, after an approval that the machine checks itself.
+- A short-lived start token, limited to the app you made.
+- A pool that holds one stopped machine and can grow to two.
+
+The wave still uses the default approval mode, `ledger`, which accepts an approval from anyone who can push `chant/lifecycle`. For production, use the `sealed` mode, where a listed person signs, with `gate: always`.
+
+## Undo the Fly setup
+
+Drop the start token from the shell, so that `fly` uses your login again. Find the token's id in the list, revoke it, then delete the app. Deleting the app deletes its machines, the stopped one included.
+
+```text
+$ unset FLY_API_TOKEN TUTORIAL_GIT_TOKEN
+$ fly tokens list -a <app>
+$ fly tokens revoke <token id>
+$ fly apps destroy <app>
+```
+
+On your Git host, revoke the Git token and delete the repository. Then delete `~/machine-tutorial` and `~/chant-examples`.
+
+## References
+
+- [The `fly` runtime](https://intentius.io/chant/lexicons/fly/runtime/), for cloud roles and the pool.
+- [Choosing where an apply runs](https://intentius.io/chant/reference/security-apply-locations/), for the reach of a stolen start token and the approval modes.
+- [Op waves](https://intentius.io/chant/guide/op-waves/#apply-on-an-op-runtime), for a pipeline that starts the machine from CI.

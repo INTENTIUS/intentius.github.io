@@ -1,7 +1,6 @@
 ---
 title: "Run an approved apply on a local machine"
 description: "Approve a change and apply it on a machine started by a local Fly emulator. Watch the machine refuse a fabricated approval and a plan that moved."
-next: false
 ---
 
 An apply on a separate machine runs outside your CI runner. The machine starts for the job and checks the approval itself.
@@ -240,7 +239,7 @@ $ docker stop tutorial-git
 tutorial-git
 ```
 
-Removing everything means deleting `~/machine-tutorial` and `~/chant-examples`. Docker keeps the images it downloaded.
+Page 2 continues with `~/machine-tutorial`, so keep it if you go on. Removing everything means deleting it and `~/chant-examples`. Docker keeps the images it downloaded.
 
 ## References
 
@@ -248,3 +247,5 @@ Removing everything means deleting `~/machine-tutorial` and `~/chant-examples`. 
 - [Op waves](https://intentius.io/chant/guide/op-waves/), for every setting of the wave file.
 - [The `fly` runtime](https://intentius.io/chant/lexicons/fly/runtime/), for its profile and tokens.
 - [`chant emulator`](https://intentius.io/chant/cli/emulator/), for the emulator's settings.
+
+Next, [move the apply to a Fly Machine](/tutorials/apply-on-a-machine/fly/).
