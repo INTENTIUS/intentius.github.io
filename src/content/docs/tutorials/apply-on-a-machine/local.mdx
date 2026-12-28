@@ -1,0 +1,250 @@
+---
+title: "Run an approved apply on a local machine"
+description: "Approve a change and apply it on a machine started by a local Fly emulator. Watch the machine refuse a fabricated approval and a plan that moved."
+next: false
+---
+
+An apply on a separate machine runs outside your CI runner. The machine starts for the job and checks the approval itself.
+
+This page runs one on your computer. A local Fly emulator starts each machine as a Docker container. You need Docker, Node and Git, and no account. The commands are for a macOS or Linux shell.
+
+The emulator shows the steps and the refusals. Its speed and its isolation are those of Docker on your computer, and differ from Fly's.
+
+## Get the example
+
+Copy the example out of the chant repository and commit it to a repository of its own.
+
+```text
+$ cd ~
+$ git clone --depth 1 --filter=blob:none --sparse https://github.com/INTENTIUS/chant chant-examples
+$ git -C chant-examples sparse-checkout set examples/apply-on-a-machine
+$ cp -R chant-examples/examples/apply-on-a-machine machine-tutorial
+$ cd machine-tutorial
+$ git init -b main
+$ git add .
+$ git commit -q -m "Add the example"
+```
+
+Install chant and commit the lock file. The machine installs the same versions from it.
+
+```text
+$ npm install
+$ git add package-lock.json
+$ git commit -q -m "Lock the dependencies"
+```
+
+`tool.mjs` stands in for an infrastructure tool. It applies a target by writing a file. A branch named `state` stands in for the live infrastructure, and each plan depends on it.
+
+## Start the emulator
+
+A machine clones your project from a Git server. This command runs one in a container.
+
+```text
+$ docker run -d --rm --init --name tutorial-git -p 127.0.0.1:9418:9418 node:22-bookworm bash -c "git init -q --bare -b main /srv/project.git && exec git daemon --reuseaddr --export-all --enable=receive-pack --base-path=/srv /srv"
+```
+
+Next, start the local Fly emulator. The second setting lets its machines reach the Git server under the name `git`.
+
+```text
+$ npx chant emulator up --lexicon fly --setting MUDFLAPS_BACKEND=docker --setting MUDFLAPS_DOCKER_SHARED_CONTAINERS=tutorial-git:git
+emulator "chant-mudflaps" ready on http://localhost:4280
+emulator "chant-spritzer" ready on http://localhost:4290
+fly: chant-mudflaps up on http://localhost:4280
+fly: chant-spritzer up on http://localhost:4290
+```
+
+`chant-mudflaps` is the Fly emulator. `chant-spritzer` emulates Fly Sprites, and this page leaves it idle.
+
+The emulator uses your Docker socket and asks for no token. Any program on your computer that reaches port 4280 can start containers, so stop it when you finish.
+
+Create the app that holds the machines, then push the project.
+
+```text
+$ curl -s -X POST http://127.0.0.1:4280/v1/apps -d '{"app_name":"machine-tutorial","org_slug":"personal"}'
+{"id":"f5bcc914b16c39ac","name":"machine-tutorial","internal_numeric_id":1,"organization":{"name":"personal","slug":"personal","internal_numeric_id":1},"status":"deployed","network":"default","network_cidr":"fdaa:0:1::/48","machine_count":0,"volume_count":0}
+$ git remote add origin git://127.0.0.1:9418/project.git
+$ git push origin main main:state
+To git://127.0.0.1:9418/project.git
+ * [new branch]      main -> main
+ * [new branch]      main -> state
+```
+
+## Run one op on a machine
+
+An op is a named list of steps. `note.op.ts` holds one, and its only step runs `node tool.mjs apply hello`. Run that command here first.
+
+```text
+$ node tool.mjs apply hello
+hello: wrote out/hello.txt on this computer
+```
+
+Now run the op on a machine.
+
+```text
+$ npx chant run note --on fly
+...
+[Write] shellCmd(cmd=node tool.mjs apply hello) | hello: wrote out/hello.txt on 7e548beeb3c4b3
+Op: note
+  Runtime     : fly
+  Run ID      : 94bd3a4b-9772-4abe-96df-43fd7391e4e3
+  State       : completed
+...
+```
+
+`7e548beeb3c4b3` is the machine's id, and yours differs. The machine cloned the project, installed the locked dependencies and ran the step. The file it wrote went away with it.
+
+## Decide the wave
+
+A wave is a group of targets that are planned, approved and applied together. `waves.json` holds one wave with four targets.
+
+```json
+// waves.json (the wave)
+"runs": [{ "target": "red" }, { "target": "blue" }, { "target": "green" }, { "target": "gold" }],
+"gate": "always",
+"shares": 2,
+"runtime": { "name": "fly", "profile": "local" }
+```
+
+`"gate": "always"` makes the wave wait for an approval every time. `"shares": 2` splits the targets over two machines.
+
+A decision records whether a wave may apply, for one commit and one set of plans. Ask for one.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --decide
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 (with --resume, the approval also starts this job again)
+$ echo $?
+3
+```
+
+Exit code 3 means the wave is waiting. The long value after `--plan` is the digest, a fingerprint of all four plans. Yours differs, and changes when any plan does.
+
+Try to apply the first share anyway.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+$ echo $?
+3
+```
+
+chant read the decision saved in this directory and stopped here, before it started a machine.
+
+## Fabricate an approval
+
+The saved decision is a file, and anyone who controls this directory can edit it. `fabricate-approval.mjs` does that. It claims an approval by `mallory` that nobody gave.
+
+```text
+$ node fabricate-approval.mjs
+edited .chant/op-waves/notes/wave-1.json
+edited .chant/op-waves/notes/outcomes/outcome-wave-1.json
+```
+
+Now repeat the command that chant stopped.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+wave 1: wave-1-share-1 applies on the fly runtime, run 01306550-5a12-4056-840c-97dc20094cb8, under jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+...
+wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at f89097d62cbb on chant/lifecycle
+$ echo $?
+3
+```
+
+The edited file was enough to start a machine. The machine then fetched the branch `chant/lifecycle` from the Git server, where chant records decisions and approvals. That branch holds no such decision, so the machine applied nothing.
+
+## Approve the plans
+
+Approve with the digest from your own decision. chant shows the request and asks you to type the gate's name.
+
+```text
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+Gate "notes-wave-1" on "notes"
+  wave 1 (live): 4 runs, gate always, approval ledger
+...
+Approve this plan for notes-wave-1, jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2? Type notes-wave-1 to approve: notes-wave-1
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T22:54:23.071Z
+This approves the plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2, and only that plan. A run whose fresh plan differs refuses rather than applying it.
+...
+```
+
+Decide again. This records the approved decision and replaces the edited file.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --decide
+wave 1 (live): gate always (read at ed036a2b1417), digest jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2: approved by <you>
+$ echo $?
+0
+```
+
+## Apply both shares
+
+Apply the first share, then the second. Each gets a machine of its own.
+
+```text
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+...
+wave 1: the decision for jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 is the one recorded for f89097d62cbb, approved by <you>
+blue: wrote out/blue.txt on 691ed2486d4401
+gold: wrote out/gold.txt on 691ed2486d4401
+$ echo $?
+0
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 2
+...
+wave 1: the decision for jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 is the one recorded for f89097d62cbb, approved by <you>
+green: wrote out/green.txt on a4036271db8d1d
+red: wrote out/red.txt on a4036271db8d1d
+$ echo $?
+0
+```
+
+Each machine checked the decision, planned its targets again and compared the digests. Then it applied them.
+
+## Move the state after the approval
+
+Live infrastructure can change between an approval and its apply. `move-state.mjs` pushes a commit to the branch `state`. Your project stays at the approved commit.
+
+```text
+$ node move-state.mjs
+state is now 76c53fcac459
+$ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
+...
+blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:85eefa64727b845335ac16b0574f0cb102db2326932dff62419f7339e9ee5b9d; planned now: sha256:0797427bcdecdc4e8c334bf5a8fc8a12cc89961752370658e9b1c36819443f9a
+gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:bc1c68fa6b7da862f5f8f804d1b0452726678f3bda17408a258a034a35332843; planned now: sha256:089ede4da750082891e87def12c5d1ac5a49976046fa510b71b04577ce9b9b4e
+...
+$ echo $?
+4
+```
+
+Exit code 4 means a plan moved. The approval still stands on the ledger, and it covers the old plans only. The machine applied nothing.
+
+## Your setup now
+
+- `~/machine-tutorial`, a project with an approved wave that applies on a machine.
+- `~/chant-examples`, the clone you copied it from.
+- A Git server and the emulator, running in Docker.
+
+Two limits matter before you use this in production.
+
+- This wave uses the default approval mode, `ledger`. It accepts an approval from anyone who can push `chant/lifecycle`. For production, use the `sealed` mode, where a listed person signs, with `gate: always`.
+- Whoever holds the credential that starts machines can start one with a script of their own. Guard that credential as you guard the apply role.
+
+## Undo
+
+Stop the emulator, then the Git server. This removes their containers and the repository on the Git server.
+
+```text
+$ npx chant emulator down --lexicon fly
+fly: chant-mudflaps down
+fly: chant-spritzer down
+$ docker stop tutorial-git
+tutorial-git
+```
+
+Removing everything means deleting `~/machine-tutorial` and `~/chant-examples`. Docker keeps the images it downloaded.
+
+## References
+
+- [Choosing where an apply runs](https://intentius.io/chant/reference/security-apply-locations/), for the threats each place stops and leaves open, and for the approval modes.
+- [Op waves](https://intentius.io/chant/guide/op-waves/), for every setting of the wave file.
+- [The `fly` runtime](https://intentius.io/chant/lexicons/fly/runtime/), for its profile and tokens.
+- [`chant emulator`](https://intentius.io/chant/cli/emulator/), for the emulator's settings.
