@@ -29,7 +29,7 @@ $ fly apps create <app>
 New app created: <app>
 ```
 
-Make a token that reaches this one app and expires after a day. It stays in this shell. This step needs your `fly auth login`, because Fly refuses to create a deploy token from an organization token.
+Make a token that reaches this one app and expires after a day. It stays in this shell. This step needs your `fly auth login`, because Fly refuses it with organization credentials.
 
 ```text
 $ export FLY_API_TOKEN="$(fly tokens create deploy -a <app> --expiry 24h)"
