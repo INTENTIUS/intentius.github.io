@@ -5,7 +5,7 @@ description: "Approve a change and apply it on a machine started by a local Fly 
 
 An apply on a separate machine runs outside your CI runner. The machine starts for the job and checks the approval itself.
 
-This page runs one on your computer. A local Fly emulator starts each machine as a Docker container. You need Docker, Node and Git, and no account. The commands are for a macOS or Linux shell.
+This page runs one on your computer. A local Fly emulator starts each machine as a Docker container. You need Docker, Node and Git, and no account. One step uses `curl`. Ports 4280, 4290 and 9418 must be free. The commands are for a macOS or Linux shell.
 
 The emulator shows the steps and the refusals. Its speed and its isolation are those of Docker on your computer, and differ from Fly's.
 
@@ -60,7 +60,7 @@ Create the app that holds the machines, then push the project.
 
 ```text
 $ curl -s -X POST http://127.0.0.1:4280/v1/apps -d '{"app_name":"machine-tutorial","org_slug":"personal"}'
-{"id":"f5bcc914b16c39ac","name":"machine-tutorial","internal_numeric_id":1,"organization":{"name":"personal","slug":"personal","internal_numeric_id":1},"status":"deployed","network":"default","network_cidr":"fdaa:0:1::/48","machine_count":0,"volume_count":0}
+{"id":"61016a8f10e730b0","name":"machine-tutorial","internal_numeric_id":1,"organization":{"name":"personal","slug":"personal","internal_numeric_id":1},"status":"deployed","network":"default","network_cidr":"fdaa:0:1::/48","machine_count":0,"volume_count":0}
 $ git remote add origin git://127.0.0.1:9418/project.git
 $ git push origin main main:state
 To git://127.0.0.1:9418/project.git
@@ -82,15 +82,15 @@ Now run the op on a machine.
 ```text
 $ npx chant run note --on fly
 ...
-[Write] shellCmd(cmd=node tool.mjs apply hello) | hello: wrote out/hello.txt on 7e548beeb3c4b3
+[Write] shellCmd(cmd=node tool.mjs apply hello) | hello: wrote out/hello.txt on d4cd04af7998ad
 Op: note
   Runtime     : fly
-  Run ID      : 94bd3a4b-9772-4abe-96df-43fd7391e4e3
+  Run ID      : e4c7476e-3e4c-4036-8847-0325bdd3e378
   State       : completed
 ...
 ```
 
-`7e548beeb3c4b3` is the machine's id, and yours differs. The machine cloned the project, installed the locked dependencies and ran the step. The file it wrote went away with it.
+`d4cd04af7998ad` is the machine's id, and yours differs. The machine cloned the project, installed the locked dependencies and ran the step. The file it wrote went away with it.
 
 ## Decide the wave
 
@@ -110,7 +110,7 @@ A decision records whether a wave may apply, for one commit and one set of plans
 
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --decide
-Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 (with --resume, the approval also starts this job again)
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e (with --resume, the approval also starts this job again)
 $ echo $?
 3
 ```
@@ -121,7 +121,7 @@ Try to apply the first share anyway.
 
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
-wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e
 $ echo $?
 3
 ```
@@ -142,9 +142,9 @@ Now repeat the command that chant stopped.
 
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
-wave 1: wave-1-share-1 applies on the fly runtime, run 01306550-5a12-4056-840c-97dc20094cb8, under jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+wave 1: wave-1-share-1 applies on the fly runtime, run 207d476d-b3b2-4b3b-b31b-635a81574e49, under jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e
 ...
-wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at f89097d62cbb on chant/lifecycle
+wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at 5bfd0337a083 on chant/lifecycle
 $ echo $?
 3
 ```
@@ -156,13 +156,13 @@ The edited file was enough to start a machine. The machine then fetched the bran
 Approve with the digest from your own decision. chant shows the request and asks you to type the gate's name.
 
 ```text
-$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e
 Gate "notes-wave-1" on "notes"
   wave 1 (live): 4 runs, gate always, approval ledger
 ...
-Approve this plan for notes-wave-1, jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2? Type notes-wave-1 to approve: notes-wave-1
-Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T22:54:23.071Z
-This approves the plan jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2, and only that plan. A run whose fresh plan differs refuses rather than applying it.
+Approve this plan for notes-wave-1, jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e? Type notes-wave-1 to approve: notes-wave-1
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-29T01:02:57.675Z
+This approves the plan jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e, and only that plan. A run whose fresh plan differs refuses rather than applying it.
 ...
 ```
 
@@ -170,7 +170,7 @@ Decide again. This records the approved decision and replaces the edited file.
 
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --decide
-wave 1 (live): gate always (read at ed036a2b1417), digest jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2: approved by <you>
+wave 1 (live): gate always (read at 6765c3b5379a), digest jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e: approved by <you>
 $ echo $?
 0
 ```
@@ -182,16 +182,16 @@ Apply the first share, then the second. Each gets a machine of its own.
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
 ...
-wave 1: the decision for jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 is the one recorded for f89097d62cbb, approved by <you>
-blue: wrote out/blue.txt on 691ed2486d4401
-gold: wrote out/gold.txt on 691ed2486d4401
+wave 1: the decision for jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e is the one recorded for 5bfd0337a083, approved by <you>
+blue: wrote out/blue.txt on 68bb25823c22aa
+gold: wrote out/gold.txt on 68bb25823c22aa
 $ echo $?
 0
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 2
 ...
-wave 1: the decision for jcs1-sha256:384bf96b6eb5df18d99c2de3fb539d8b7ba7715a48ed81ae3efc6263c92fe4a2 is the one recorded for f89097d62cbb, approved by <you>
-green: wrote out/green.txt on a4036271db8d1d
-red: wrote out/red.txt on a4036271db8d1d
+wave 1: the decision for jcs1-sha256:f12fd806dc74811ccc497ddbfe864a5de75eaa92f27e351b280cae8dd6c0c10e is the one recorded for 5bfd0337a083, approved by <you>
+green: wrote out/green.txt on 59b6d358e0c990
+red: wrote out/red.txt on 59b6d358e0c990
 $ echo $?
 0
 ```
@@ -204,11 +204,11 @@ Live infrastructure can change between an approval and its apply. `move-state.mj
 
 ```text
 $ node move-state.mjs
-state is now 76c53fcac459
+state is now 38d188ce2758
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
 ...
-blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:85eefa64727b845335ac16b0574f0cb102db2326932dff62419f7339e9ee5b9d; planned now: sha256:0797427bcdecdc4e8c334bf5a8fc8a12cc89961752370658e9b1c36819443f9a
-gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:bc1c68fa6b7da862f5f8f804d1b0452726678f3bda17408a258a034a35332843; planned now: sha256:089ede4da750082891e87def12c5d1ac5a49976046fa510b71b04577ce9b9b4e
+blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:871371a11579e0b8c1ef6e37060559373879f82df5ba0dee62f6747db72cf0c5; planned now: sha256:08f00663b3a1e742cf9d7d4b5d94a756ed072f2de1fc3cee88d57f909f12a23f
+gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:219b2c50b6e835dbb07f407e4fe9330e2725ee934139275071d4be5094a506db; planned now: sha256:6aca2cc4518807ba7ac8e4bd1d41770f3bd28591de060f701ed1adfee87fb8fa
 ...
 $ echo $?
 4
