@@ -11,7 +11,7 @@ This page moves the wave from [page 1](/tutorials/apply-on-a-machine/local/) to 
 ## Requirements
 
 - A [Fly.io](https://fly.io) account and its command line tool, [`fly`](https://fly.io/docs/flyctl/install/), logged in with `fly auth login`.
-- An empty private repository on a Git host that Fly can reach, such as GitHub or GitLab. Your computer must be able to push to it over HTTPS.
+- An empty private repository on a Git host that Fly can reach, such as GitHub or GitLab.
 - A Git token that can read and write that one repository. GitHub offers a fine-grained token with **Contents** set to read and write. For GitLab, use a project access token with the `write_repository` scope.
 
 The machine clones with the Git token and pushes its run record with it, so a token that only reads is too narrow.
@@ -67,6 +67,15 @@ The wave names its profile too.
 "runtime": { "name": "fly", "profile": "prod" }
 ```
 
+Your computer pushes with the same Git token. These two lines make Git read it from the shell, in this repository alone. The first sets aside any other login that Git would use here.
+
+```text
+$ git config credential.helper ""
+$ git config --add credential.helper '!f() { echo username=token; echo "password=$TUTORIAL_GIT_TOKEN"; }; f'
+```
+
+The repository's config holds the variable's name, and the token stays in the shell. Run the rest of this page in the same shell.
+
 Commit both files. Then point `origin` at your repository and push.
 
 ```text
@@ -92,7 +101,7 @@ $ npx chant run note --on fly
 [Write] shellCmd(cmd=node tool.mjs apply hello) | hello: wrote out/hello.txt on <machine 1>
 Op: note
   Runtime     : fly
-  Run ID      : 5e589bc1-85a4-4ed5-b709-2ac92852d0c8
+  Run ID      : 6f0676e7-0a90-488d-8bd5-e7493c3a4d3f
   State       : completed
 ...
 ```
@@ -105,11 +114,11 @@ A wave is a group of targets that are planned, approved and applied together. A 
 
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --decide
-Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 (with --resume, the approval also starts this job again)
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd (with --resume, the approval also starts this job again)
 $ echo $?
 3
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
-wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+wave 1 (live) is waiting on notes-wave-1; nothing applied. chant approve notes notes-wave-1 --plan jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd
 $ echo $?
 3
 ```
@@ -125,9 +134,9 @@ $ node fabricate-approval.mjs
 edited .chant/op-waves/notes/wave-1.json
 edited .chant/op-waves/notes/outcomes/outcome-wave-1.json
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
-wave 1: wave-1-share-1 applies on the fly runtime, run 7eeb1c94-4b65-4d7b-a087-ef4c0f6ea3a1, under jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+wave 1: wave-1-share-1 applies on the fly runtime, run 100f9987-596f-458d-93f5-4f93fb774224, under jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd
 ...
-wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at 1c55589370dd on chant/lifecycle
+wave 1: this machine applies nothing: no deciding job recorded a decision for wave 1 at 32f881f3ac75 on chant/lifecycle
 $ echo $?
 3
 ```
@@ -139,15 +148,15 @@ A real machine started, read `chant/lifecycle` from your Git host and applied no
 Approve with the digest from your own decision, then decide again.
 
 ```text
-$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd
 Gate "notes-wave-1" on "notes"
   wave 1 (live): 4 runs, gate always, approval ledger
 ...
-Approve this plan for notes-wave-1, jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1? Type notes-wave-1 to approve: notes-wave-1
-Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T23:32:13.543Z
+Approve this plan for notes-wave-1, jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd? Type notes-wave-1 to approve: notes-wave-1
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-29T01:56:40.267Z
 ...
 $ npx chant run wave --spec waves.json --wave 1 --decide
-wave 1 (live): gate always (read at 40290e283806), digest jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1: approved by <you>
+wave 1 (live): gate always (read at e1e0ce0ac971), digest jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd: approved by <you>
 $ echo $?
 0
 ```
@@ -157,14 +166,14 @@ Apply both shares. Each gets a new machine.
 ```text
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
 ...
-wave 1: the decision for jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 is the one recorded for 1c55589370dd, approved by <you>
+wave 1: the decision for jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd is the one recorded for 32f881f3ac75, approved by <you>
 blue: wrote out/blue.txt on <machine 2>
 gold: wrote out/gold.txt on <machine 2>
 $ echo $?
 0
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 2
 ...
-wave 1: the decision for jcs1-sha256:59d69b0c4a7b787f2091e073c4db9ea9e85023beff9ab623378a4c9a826961c1 is the one recorded for 1c55589370dd, approved by <you>
+wave 1: the decision for jcs1-sha256:ba85e1389591bce405a105e058b18d3b87d8681c7a3f277f1c234c4c772879cd is the one recorded for 32f881f3ac75, approved by <you>
 green: wrote out/green.txt on <machine 3>
 red: wrote out/red.txt on <machine 3>
 $ echo $?
@@ -177,11 +186,11 @@ Change the stand-in for live infrastructure after the approval, and apply again.
 
 ```text
 $ node move-state.mjs
-state is now a2ed2f64a685
+state is now fdb88e13af73
 $ npx chant run wave --spec waves.json --wave 1 --on fly --share 1
 ...
-blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:eed0e2333b50131d69107997f8236e2c7fbe73cb1d3471659948d95ac8550e2b; planned now: sha256:16042ac29599ea947e60b9dd1c7ed1c676ffcf8ffbfde318dc7b4abbd74f9e74
-gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:f76639ba4cbaacf73d48e6f35c12bfff137b9fb690b5c7d6cac7c9bd07f49c34; planned now: sha256:8abdc6b2ed50d18af5d9350855dc7c04aa7a2b79630fd3148cafb6dd22b86365
+blue: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:23ff0598f55970d3e5284158ee499187cae88a23a546e66e75d7d77c3205dc69; planned now: sha256:c95d51c200a49965ad2a41bbbf2b63e2e977e676d5da4ff259d96a43e400bdc5
+gold: its plan moved since wave 1 was decided, so it was not applied. decided: sha256:0d2178b05f4e0cdb6b5da0726966ea00b82b983d0a36bdbf32c3ab89386742c9; planned now: sha256:f109d5fc4b13f0cd857967224538ee99e6e06dd69a651e356632c9d2e18e5994
 ...
 $ echo $?
 4
@@ -284,13 +293,13 @@ $ git commit -q -a -m "Keep a pool of machines"
 $ git push origin main
 ...
 $ npx chant run wave --spec waves.json --wave 1 --decide
-Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f (with --resume, the approval also starts this job again)
-$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f
+Nothing in wave 1 or after it ran. Read the plans, then approve: chant approve notes notes-wave-1 --plan jcs1-sha256:2b5a0a59c22f6582eb316346c917d4bd53011c57cf2f7721eb20c7f76ad48608 (with --resume, the approval also starts this job again)
+$ npx chant approve notes notes-wave-1 --plan jcs1-sha256:2b5a0a59c22f6582eb316346c917d4bd53011c57cf2f7721eb20c7f76ad48608
 ...
-Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-28T23:35:06.231Z
+Gate "notes-wave-1" on "notes" resolved by <you> at 2026-12-29T02:01:09.621Z
 ...
 $ npx chant run wave --spec waves.json --wave 1 --decide
-wave 1 (live): gate always (read at 1c55589370dd), digest jcs1-sha256:781bbb3e8a693dcadc9676854ba31e602cc6cef1894c69c699906745e58c511f: approved by <you>
+wave 1 (live): gate always (read at 32f881f3ac75), digest jcs1-sha256:2b5a0a59c22f6582eb316346c917d4bd53011c57cf2f7721eb20c7f76ad48608: approved by <you>
 ```
 
 The pool starts empty. The first share makes a machine, and the second starts the same one again.
@@ -306,15 +315,15 @@ green: wrote out/green.txt on <machine 5>
 red: wrote out/red.txt on <machine 5>
 ```
 
-These are the times for the shares on this page and three more pooled runs. They were measured on 28 December 2026 in `iad`, with 2 shared CPUs and 2 GB.
+These are the times for the shares on this page, four more on new machines and four more from the pool. They were measured in one session on 28 December 2026 in `iad`, with 2 shared CPUs and 2 GB. The first step is the machine's check of the decision.
 
-| Machine | Runs | Targets applied after | Whole command |
+| Machine | Runs | First step after | Whole command |
 |---|---|---|---|
-| New, without a pool | 2 | 20 and 33 s | 30 and 47 s |
-| New, the first run of the pool | 1 | 33 s | 49 s |
-| Stopped, from the pool | 4 | 19 to 20 s | 30 to 34 s |
+| New, without a pool | 6 | 17 to 31 s, median 22 s | 31 to 48 s, median 41 s |
+| New, the first run of the pool | 1 | 34 s | 49 s |
+| Stopped, from the pool | 5 | 18 to 19 s, median 18 s | 32 to 39 s, median 35 s |
 
-The fastest new machine matched the pool, and the pool's times varied less. Yours will differ.
+The gain is small and varies. Three of the six new machines reached the first step in 17 to 19 s, as fast as the pool, and the other three took 26 to 31 s. The pool avoided those slower starts. Yours will differ.
 
 A stopped machine costs $0.15 a month for each GB of its root file system, by the same price list. It stays until you delete it.
 
