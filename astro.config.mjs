@@ -132,6 +132,7 @@ export default defineConfig({
 							items: [
 								{ label: 'The series', link: '/tutorials/apply-on-a-machine/' },
 								'tutorials/apply-on-a-machine/local',
+								'tutorials/apply-on-a-machine/fly',
 							],
 						},
 					],
