@@ -6,20 +6,18 @@ prev: false
 
 An apply on a separate machine runs outside your CI runner. A machine starts for the job, checks the approval itself, and plans again before it changes anything.
 
-This series is for people who apply infrastructure changes from CI and want production credentials off the runner. It uses the npm package chant, which records the approval and starts the machine.
+This tutorial is for people who apply infrastructure changes from CI and want production credentials off the runner. It uses the npm package chant, which records the approval and starts the machine.
 
-1. [Run an approved apply on a local machine](/tutorials/apply-on-a-machine/local/). Applies an approved change on a machine that a local Fly emulator starts. The machine refuses a fabricated approval, and a plan that moved after its approval. Needs no account and no token. Ends with how to undo it all.
-2. [Move the apply to a Fly Machine](/tutorials/apply-on-a-machine/fly/). Runs the same wave on Fly.io, with the same refusals. Shows the reach of the token that starts a machine, and keeps a pool of stopped machines. Needs the project from page 1, a Fly account and a Git repository that Fly can reach. The runs cost less than a cent at Fly's list price.
+- [Run an approved apply on a local machine](/tutorials/apply-on-a-machine/local/). Applies an approved change on a machine that a local Fly emulator starts. The machine refuses a fabricated approval, and a plan that moved after its approval. Needs no account and no token. Ends with how to undo it all.
 
-Both pages work in one directory, `~/machine-tutorial`.
+The page works in one directory, `~/machine-tutorial`.
 
 ## Requirements
 
-- [Docker](https://docs.docker.com/get-started/get-docker/) for page 1, which runs the emulator and its machines.
+- [Docker](https://docs.docker.com/get-started/get-docker/), which runs the emulator and its machines.
 - [Node](https://nodejs.org/en/download) 22.12 or later, for chant and the example's scripts.
 - [Git](https://git-scm.com/downloads), with your name and email set so that you can commit.
-- `curl`, for one request to the emulator on page 1.
-- A [Fly.io](https://fly.io) account, its `fly` command, and a private repository on a Git host for page 2.
+- `curl`, for one request to the emulator.
 
 ## Places an apply can run
 
