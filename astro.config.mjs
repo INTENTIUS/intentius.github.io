@@ -127,6 +127,13 @@ export default defineConfig({
 								'tutorials/policy/plan-and-apply',
 							],
 						},
+						{
+							label: 'Apply on a separate machine',
+							items: [
+								{ label: 'The series', link: '/tutorials/apply-on-a-machine/' },
+								'tutorials/apply-on-a-machine/local',
+							],
+						},
 					],
 				},
 				{

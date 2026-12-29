@@ -1,0 +1,32 @@
+---
+title: "Apply on a separate machine"
+description: "Run an approved infrastructure change on a machine that starts for the job and checks the approval itself. Start on your own computer, with no account."
+prev: false
+---
+
+An apply on a separate machine runs outside your CI runner. A machine starts for the job, checks the approval itself, and plans again before it changes anything.
+
+This tutorial is for people who apply infrastructure changes from CI and want production credentials off the runner. It uses the npm package chant, which records the approval and starts the machine.
+
+- [Run an approved apply on a local machine](/tutorials/apply-on-a-machine/local/). Applies an approved change on a machine that a local Fly emulator starts. The machine refuses a fabricated approval, and a plan that moved after its approval. Needs no account and no token. Ends with how to undo it all.
+
+The page works in one directory, `~/machine-tutorial`.
+
+## Requirements
+
+- [Docker](https://docs.docker.com/get-started/get-docker/), which runs the emulator and its machines.
+- [Node](https://nodejs.org/en/download) 22.12 or later, for chant and the example's scripts.
+- [Git](https://git-scm.com/downloads), with your name and email set so that you can commit.
+- `curl`, for one request to the emulator.
+
+## Places an apply can run
+
+The example uses the `fly` runtime. The same checks run on each of these.
+
+| Runtime | The machine |
+|---|---|
+| [`fly`](https://intentius.io/chant/lexicons/fly/runtime/) | A Fly Machine |
+| [`aws`](https://intentius.io/chant/lexicons/aws/runtime/) | An AWS CodeBuild build |
+| [`k8s`](https://intentius.io/chant/lexicons/k8s/op-runtime/) | A Kubernetes Job |
+
+[Choosing where an apply runs](https://intentius.io/chant/reference/security-apply-locations/) compares the threats each place stops and leaves open.
